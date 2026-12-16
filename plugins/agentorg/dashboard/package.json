@@ -1,0 +1,21 @@
+{
+  "name": "hirahira-agentorg-dashboard",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "エージェント部隊の動きを見る画面（読むだけ。一式 agentorg の一部）",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:recorder": "vite build --mode recorder && node -e \"const f='../skills/agentorg/assets/kit/dot-github/scripts/record.mjs',fs=require('fs');fs.writeFileSync(f,'// 部隊の様子を 1 こま録画する（agents.yml が起動の終わりに呼ぶ）。\\n// 可視化ツール（プラグイン agentorg の dashboard/src/record.js）から npm run build:recorder で作ったもの。直接直さない。\\n'+fs.readFileSync(f,'utf8'))\"",
+    "test": "node --test src/*.test.js"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.0.0",
+    "vite": "^7.0.0"
+  }
+}

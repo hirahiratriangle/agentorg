@@ -1,0 +1,13 @@
+{
+  "name": "hirahira",
+  "owner": {
+    "name": "hirahiratriangle"
+  },
+  "plugins": [
+    {
+      "name": "agentorg",
+      "source": "./plugins/agentorg"
+    }
+  ],
+  "description": "hirahiraroom のエージェント部隊（agentorg）"
+}
