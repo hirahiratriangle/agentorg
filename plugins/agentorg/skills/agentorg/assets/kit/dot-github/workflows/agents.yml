@@ -10,6 +10,8 @@
 #   守る  ：出来事を起こした人が、このリポジトリに書き込める人でなければ起こさない（第6条2）。
 #           動くのは main の定義（pull_request_target）
 #   残す  ：起動の記録・実行記録・停止記録を records ブランチに残す（.github/scripts/records.py）
+#   撮る  ：エージェントが作った Web 画面を画像にして確かめられるよう、日本語の字体と puppeteer-core を用意する
+#           （.github/scripts/screenshot.mjs）
 #   録画  ：起動の終わりの様子を、可視化ツールで再生できるよう records ブランチの snapshots/ に残す
 #           （.github/scripts/record.mjs。前と同じ姿なら残さない。失敗しても起動は止めない）
 # このファイルと .github/scripts/ は、人間だけが変えられる（第4条6。guard.py が止める）。
@@ -181,6 +183,18 @@ jobs:
           # Git の認証を gh に任せる（条件なしのふつうの設定）。gh は GH_TOKEN（エージェントのトークン）を
           # その都度読むので、トークンの値はファイルに書かれない
           gh auth setup-git --hostname github.com
+
+      # 作った Web 画面を画像にして確かめられるようにする（.github/scripts/screenshot.mjs）。
+      # Chrome は実行環境に入っている。日本語の字体はないので入れる（ないと日本語が □ になる）。
+      # 失敗しても起動は止めない（撮影が使えないだけ）
+      - name: 画面を撮る用意（日本語の字体と puppeteer-core）
+        if: steps.limit.outputs.go == 'true'
+        run: |
+          ( sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk >/dev/null ) || echo "::warning::日本語の字体を入れられなかった"
+          SHOT="$RUNNER_TEMP/shot"
+          mkdir -p "$SHOT" && npm install --prefix "$SHOT" --no-save --silent puppeteer-core || echo "::warning::puppeteer-core を入れられなかった"
+          echo "AGENTORG_SHOT_DIR=$SHOT" >> "$GITHUB_ENV"
+          echo "CHROME=$(command -v google-chrome || command -v chromium || true)" >> "$GITHUB_ENV"
 
       - name: 全員を起こす
         id: run

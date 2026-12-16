@@ -26,6 +26,7 @@ python3 "$HERE/install.py" --check "$T/app"
 grep -q 'example-owner/kit-test' CLAUDE.md || { echo "NG：リポジトリ名が入っていない"; exit 1; }
 grep -q 'INTERNAL = {"OWNER", "MEMBER", "COLLABORATOR"}' .claude/hooks/guard.py || { echo "NG：guard.py の OWNER が置き換わった"; exit 1; }
 node --check .github/scripts/record.mjs || { echo "NG：録画（record.mjs）が読めない"; exit 1; }
+node --check .github/scripts/screenshot.mjs || { echo "NG：撮影（screenshot.mjs）が読めない"; exit 1; }
 python3 .claude/hooks/test_guard.py | tail -1
 python3 .github/scripts/test_records.py 2>&1 | tail -1
 python3 "$HERE/install.py" --upgrade "$T/app" | grep -v 'agentorg.json' || true

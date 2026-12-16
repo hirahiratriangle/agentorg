@@ -45,6 +45,9 @@ EMAIL_OK = re.compile(r"(^|\.)(example\.(com|net|org|jp)|example|test|invalid|lo
 
 # コマンドで書き換える操作
 REDIRECT = re.compile(r"(?<![0-9&>])>>?\s*([^\s;|&]+)")
+# 動かしてよい仕組みの道具（読むだけ・画像を作るだけ）。道具の場所は保護されたファイルの名前を含むが、動かすだけなら止めない。
+# 引数（画像の置き場所など）に保護されたファイルの名前があれば、ふつうどおり止める
+RUNNABLE_TOOLS = re.compile(r"\bnode\s+(\./)?\.github/scripts/screenshot\.mjs\b")
 WRITE_VERBS = re.compile(
     r"\b(sed\s+(-\w+\s+)*-\w*i|perl\s+(-\w+\s+)*-\w*i|mv|rm|cp|tee|truncate|dd|ln|chmod|install)\b"
     r"|\bgit\s+(checkout|restore|rm|mv|apply|stash)\b"
@@ -630,7 +633,8 @@ def check_bash(cmd, cwd, depth=0):
     for target in REDIRECT.findall(cmd):
         if any(n in target for n in PROTECTED_NAMES):
             raise Stop("第4条6", f"{target} への書き込みは人間だけが行う")
-    if any(n in cmd for n in PROTECTED_NAMES) and WRITE_VERBS.search(cmd):
+    shown = RUNNABLE_TOOLS.sub("node SCREENSHOT_TOOL", cmd)
+    if any(n in shown for n in PROTECTED_NAMES) and WRITE_VERBS.search(shown):
         raise Stop("第4条6", "保護されたファイルを書き換えうるコマンドなので止めた（読むだけなら Read や cat・grep を使う）")
     # GH_REPO=… で、ほかのリポジトリを指していないか
     for m in re.finditer(r"\bGH_REPO=(['\"]?)([^\s'\";|&]+)\1", cmd):

@@ -7,7 +7,7 @@
 
     python install.py --upgrade <リポジトリのルート>
         仕組みのファイル（guard.py・test_guard.py・settings.json・agents.yml・test.yml・records.py・moved.py・
-        test_records.py・record.mjs・運用記録のひな形）だけを、この版のものに置き換える。アプリごとに書いたもの（憲法・CLAUDE.md・
+        test_records.py・record.mjs・screenshot.mjs・運用記録のひな形）だけを、この版のものに置き換える。アプリごとに書いたもの（憲法・CLAUDE.md・
         10体の定義・README）は変えずに、この版の雛形と違うことだけを知らせる（人間が読んで取り込む。憲法は人間だけが変える）。
 
     python install.py --check <リポジトリのルート>
@@ -37,7 +37,7 @@ MECHANISM = (
     '.claude/hooks/guard.py', '.claude/hooks/test_guard.py', '.claude/settings.json',
     '.github/workflows/agents.yml', '.github/workflows/test.yml',
     '.github/scripts/records.py', '.github/scripts/moved.py', '.github/scripts/test_records.py',
-    '.github/scripts/record.mjs',
+    '.github/scripts/record.mjs', '.github/scripts/screenshot.mjs',
     'docs/records/TEMPLATE.md',
 )
 WORKTREES_IGNORE = '.claude/worktrees/'
