@@ -1,6 +1,6 @@
 // トップ：エージェントの会話と、Issue・PR の一覧。
 // 一覧の Issue・PR を押すと、その上の会話だけにする。自己紹介の画面から来たときは、そのエージェントの会話だけにする。
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { HUMAN } from './org.js'
 import { Avatar, KIND, LABEL_CLASS, STANCE_MARK, STATE_CLASS, THREAD_STATE, Who, ago, fmt } from './parts.jsx'
 
@@ -8,6 +8,12 @@ const SHOW = 300
 
 function Message({ e, color, colors, waiting, asOf, onThread }) {
   const [open, setOpen] = useState(false)
+  // 決まった行数を超えたら、残りを畳む（「続きを表示」で開く）
+  const [long, setLong] = useState(false)
+  const body = useRef(null)
+  useLayoutEffect(() => {
+    if (body.current && !open) setLong(body.current.scrollHeight > body.current.clientHeight + 2)
+  }, [e.body, e.text, open])
   const human = e.who === HUMAN
   return (
     <li className={`msg ${human ? 'human' : ''}`} style={{ '--c': color }}>
@@ -22,9 +28,14 @@ function Message({ e, color, colors, waiting, asOf, onThread }) {
             </span>
           )}
         </div>
-        <p className={`msg-body ${open ? 'open' : ''}`} onClick={() => setOpen(!open)}>
+        <p ref={body} className={`msg-body ${open ? 'open' : ''}`}>
           {e.body || e.text}
         </p>
+        {(long || open) && (
+          <button className="fold" onClick={() => setOpen(!open)} aria-expanded={open}>
+            {open ? 'たたむ' : '続きを表示'}
+          </button>
+        )}
         <div className="msg-meta muted small">
           {KIND[e.kind]}{' '}
           <button className="link" onClick={() => onThread(e.number)}>

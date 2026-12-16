@@ -88,7 +88,8 @@ th.vert .who::before { margin: 0 0 3px; }
 .bubble { background: color-mix(in srgb, var(--c) 9%, var(--panel)); border: 1px solid color-mix(in srgb, var(--c) 30%, var(--line)); border-radius: 4px 14px 14px 14px; padding: 8px 12px; min-width: 0; }
 .msg.human .bubble { border-radius: 14px 4px 14px 14px; background: var(--bg); border-color: var(--line); }
 .msg-head { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
-.msg-body { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; cursor: pointer; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
+.msg-body { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
+.fold { border: 0; background: none; padding: 0 0 4px; color: var(--live); font-size: 12px; cursor: pointer; }
 .msg-body.open { display: block; }
 .msg-meta { display: flex; gap: 4px; flex-wrap: wrap; align-items: baseline; }
 .msg-meta a { color: var(--muted); }
