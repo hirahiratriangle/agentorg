@@ -6,7 +6,7 @@ export const STANCE_MARK = { 賛成: '○', 反対: '×', 意見なし: '－' }
 export const STATE_CLASS = { マージできる: 'ok', 反対あり: 'bad', 検討待ち: 'wait', 賛成なし: 'wait', 名乗りなし: 'muted', 確かめられない: 'bad' }
 export const THREAD_STATE = { open: ['開いている', 'ok'], closed: ['閉じた', 'muted'], merged: ['マージ済み', 'merged'] }
 // 目立たせるラベル（部隊が付けるもの）
-export const LABEL_CLASS = { 担当中: 'live', 停止中: 'bad', 意見割れ: 'bad', エージェント起票: 'muted' }
+export const LABEL_CLASS = { 担当中: 'live', 停止中: 'bad', 意見割れ: 'bad', 人間への問い: 'wait', エージェント起票: 'muted' }
 
 export const fmt = (iso) => {
   if (!iso) return '—'

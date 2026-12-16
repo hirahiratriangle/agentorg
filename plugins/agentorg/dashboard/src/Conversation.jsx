@@ -120,7 +120,9 @@ export default function Conversation({ data, colors, names, unanswered, thread, 
   }, [data])
   const issues = data.threads.filter((t) => t.kind === 'issue')
   const prs = data.threads.filter((t) => t.kind === 'pr')
-  const order = (a, b) => (a.state === 'open') !== (b.state === 'open') ? (a.state === 'open' ? -1 : 1) : b.updatedAt.localeCompare(a.updatedAt)
+  // 開いている「人間への問い」をいちばん上に、次に開いているもの、閉じたものの順
+  const rank = (t) => (t.state === 'open' ? (t.labels.includes('人間への問い') ? 0 : 1) : 2)
+  const order = (a, b) => rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt)
 
   // 会話は古い順に並べ、新しいものを下に出す
   const events = useMemo(
