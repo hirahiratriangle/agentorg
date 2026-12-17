@@ -9,7 +9,8 @@
 #   往復  ：全員が動き終えたとき、そのあいだに誰かが書いていれば、続けて全員を起こす（MAX_ROUNDS 回まで）
 #   守る  ：出来事を起こした人が、このリポジトリに書き込める人でなければ起こさない（第6条2）。
 #           動くのは main の定義（pull_request_target）
-#   残す  ：起動の記録と停止記録を records ブランチに残す（.github/scripts/records.py。会話の記録は残さない）
+#   残す  ：起動の記録と停止記録を records ブランチに残す（.github/scripts/records.py）。会話の記録（開発ログ）は、
+#           公開の records には残さず、記録用の非公開リポジトリ（変数 RECORDS_REPO・Secrets RECORDS_TOKEN）があればそこに残す
 #   撮る  ：エージェントが作った Web 画面を画像にして確かめられるよう、日本語の字体と puppeteer-core を用意する
 #           （.github/scripts/screenshot.mjs）
 #   録画  ：起動の終わりの様子を、可視化ツールで再生できるよう records ブランチの snapshots/ に残す
@@ -168,6 +169,11 @@ jobs:
           git -C "$RECORDS" add -A
           git -C "$RECORDS" commit -q -m "起こす：${{ github.run_id }}（${{ github.event_name }}）"
           git -C "$RECORDS" push -q origin records
+          if [ -n "$PRIVATE" ]; then
+            git -C "$PRIVATE" add -A
+            git -C "$PRIVATE" commit -q -m "会話の記録：${{ github.run_id }}（${{ github.event_name }}）" || true
+            git -C "$PRIVATE" push -q origin HEAD:main || echo "::warning::会話の記録を非公開の置き場に push できなかった"
+          fi
           echo "go=true" >> "$GITHUB_OUTPUT"
           echo "start=$(date +%s)" >> "$GITHUB_OUTPUT"
 
@@ -243,9 +249,23 @@ jobs:
           AGENTS_GH_TOKEN: ${{ secrets.AGENTS_GH_TOKEN }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
+          # 会話の記録（開発ログ）の非公開の置き場。変数 RECORDS_REPO（例：持ち主/アプリ-records）と、
+          # そこだけに書けるトークン RECORDS_TOKEN があるときだけ残す。このトークンはこの手順にだけ渡し、エージェントには渡さない
+          RECORDS_REPO: ${{ vars.RECORDS_REPO }}
+          RECORDS_TOKEN: ${{ secrets.RECORDS_TOKEN }}
         run: |
           git diff --no-color -U0 -- docs/records/guard-log.jsonl | sed -n 's/^+{/{/p' > "$RUNNER_TEMP/guard-diff.jsonl" || true
-          python3 .github/scripts/records.py end --records "$RECORDS" \
+          PRIVATE=""
+          if [ -n "$RECORDS_REPO" ] && [ -n "$RECORDS_TOKEN" ]; then
+            PRIVATE="$RUNNER_TEMP/private-records"
+            url="https://x-access-token:${RECORDS_TOKEN}@github.com/${RECORDS_REPO}.git"
+            if git clone -q --depth 1 "$url" "$PRIVATE" 2>/dev/null; then :; else
+              mkdir -p "$PRIVATE" && git -C "$PRIVATE" init -q -b main && git -C "$PRIVATE" remote add origin "$url"
+            fi
+            git -C "$PRIVATE" config user.name "APPNAME 起こす仕組み"
+            git -C "$PRIVATE" config user.email "records@APPNAME.invalid"
+          fi
+          python3 .github/scripts/records.py end --records "$RECORDS" ${PRIVATE:+--runs-dir "$PRIVATE"} \
             --run-id "${{ github.run_id }}" --event "${{ github.event_name }}" \
             --start "${{ steps.limit.outputs.start }}" --exit "${{ steps.run.outputs.exit }}" \
             --parent "$RUNNER_TEMP/parent.jsonl" --transcripts "$HOME/.claude/projects" \

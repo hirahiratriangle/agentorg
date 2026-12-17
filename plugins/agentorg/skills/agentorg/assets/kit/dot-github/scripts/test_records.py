@@ -3,8 +3,8 @@
 
   python3 .github/scripts/test_records.py
 
-一時フォルダに偽の実行記録を作って records.py end を流し、既定では実行記録を残さないこと、
---keep-transcripts のときは個人情報らしき文字列が伏せられて残ること、伏せる前の文字列が records のどこにも出ないこと、
+一時フォルダに偽の実行記録を作って records.py end を流し、公開の records には実行記録を残さないこと、
+非公開の置き場（--runs-dir）に残すときは個人情報らしき文字列が伏せられて残ること、伏せる前の文字列が records のどこにも出ないこと、
 トークンらしき文字列があれば残さないことを確かめる。本物の GitHub には触らない。
 """
 import importlib.util, json, os, subprocess, sys, tempfile
@@ -55,7 +55,7 @@ def run(lines, extra_files=None, env_secret=False, keep=True):
         env["GH_TOKEN"] = SECRET_VALUE
     p = subprocess.run([sys.executable, R, "end", "--records", rec, "--run-id", "1", "--event", "test",
                         "--start", "0", "--exit", "0", "--parent", parent,
-                        "--transcripts", os.path.join(tmp, "projects")] + (["--keep-transcripts"] if keep else []),
+                        "--transcripts", os.path.join(tmp, "projects")] + (["--runs-dir", os.path.join(tmp, "private")] if keep else []),
                        capture_output=True, text=True, env=env)
     wakes = [json.loads(l) for f in os.listdir(os.path.join(rec, "wakes"))
              for l in open(os.path.join(rec, "wakes", f), encoding="utf-8")]
@@ -63,7 +63,12 @@ def run(lines, extra_files=None, env_secret=False, keep=True):
     for root, _, files in os.walk(rec):
         for fn in files:
             everything += open(os.path.join(root, fn), encoding="utf-8").read()
-    return p, wakes[-1], everything, rec
+    # 非公開の置き場（--runs-dir）も、確かめの対象に入れる（伏せる前の文字列がどこにも出ないこと）
+    private = os.path.join(tmp, "private")
+    for root, _, files in os.walk(private):
+        for fn in files:
+            everything += open(os.path.join(root, fn), encoding="utf-8").read()
+    return p, wakes[-1], everything, (private if keep else rec)
 
 
 def assistant(*content):
@@ -85,7 +90,7 @@ lines = [
 sub = [assistant({"type": "tool_use", "name": "Write", "input": {"file_path": "/w/a.md", "content": "宛先 " + EMAIL}})]
 p, wake, everything, rec = run(lines, {"agent-x.jsonl": sub})
 check("伏せて残す：終わりが 0", p.returncode == 0, p.stderr)
-check("伏せて残す：実行記録を残した", wake["transcripts"] == "残した", wake["transcripts"])
+check("伏せて残す：非公開の置き場に残した", wake["transcripts"] == "非公開の置き場に残した", wake["transcripts"])
 check("伏せて残す：runs/ に親と各エージェントの記録がある",
       os.path.exists(os.path.join(rec, "runs", "1", "parent.jsonl"))
       and os.path.exists(os.path.join(rec, "runs", "1", "transcripts", "p", "agent-x.jsonl")))
@@ -103,14 +108,14 @@ check("伏せて残す：ログに伏せた件数", "伏せた箇所：5件" in 
 p, wake, everything, rec = run(lines + [{"type": "result", "is_error": True, "api_error_status": 429, "result": "limit " + EMAIL}],
                                {"agent-x.jsonl": sub}, keep=False)
 check("残さない：終わりが 0", p.returncode == 0, p.stderr)
-check("残さない：runs/ がない", not os.path.exists(os.path.join(rec, "runs")))
-check("残さない：wakes/ に残さないと書く", wake["transcripts"] == "残さない（一式の決まり）" and wake["masked"] == {}, json.dumps(wake, ensure_ascii=False))
+check("残さない：公開の records に runs/ がない", not os.path.exists(os.path.join(rec, "runs")))
+check("残さない：wakes/ に残さないと書く", wake["transcripts"] == "残さない（非公開の置き場がない）" and wake["masked"] == {}, json.dumps(wake, ensure_ascii=False))
 check("残さない：エラーは伏せて残す", any(e["status"] == 429 for e in wake["errors"]) and EMAIL not in everything, json.dumps(wake["errors"], ensure_ascii=False))
 check("残さない：会話の中身は records のどこにもない", "連絡先は" not in everything)
 
 # 2. 何もないとき → そのまま残し、masked は空
 p, wake, everything, _ = run([assistant({"type": "text", "text": "【jissou】作業を終えた"})])
-check("何もない：残した", wake["transcripts"] == "残した" and wake["masked"] == {}, json.dumps(wake, ensure_ascii=False))
+check("何もない：残した", wake["transcripts"] == "非公開の置き場に残した" and wake["masked"] == {}, json.dumps(wake, ensure_ascii=False))
 check("何もない：本文はそのまま", "【jissou】作業を終えた" in everything)
 
 # 3. トークンの値がある → 残さない。理由と範囲を wakes/ に書き、値は出さない
@@ -144,13 +149,13 @@ try:
     with open(parent, "w", encoding="utf-8") as f:
         f.write(json.dumps(assistant({"type": "text", "text": EMAIL}), ensure_ascii=False) + "\n")
     a = type("A", (), dict(records=os.path.join(tmp, "rec"), run_id="1", event="t", start="0", exit="0",
-                           parent=parent, transcripts="", guard_diff="", stderr="", keep_transcripts=True))()
+                           parent=parent, transcripts="", guard_diff="", stderr="", runs_dir=os.path.join(tmp, "private")))()
     import contextlib, io
     with contextlib.redirect_stdout(io.StringIO()):
         records.end(a)
     wake = [json.loads(l) for l in open(records.wakes_file(a.records), encoding="utf-8")][-1]
     check("伏せ方の誤り：残さなかった", wake["transcripts"].startswith("残さなかった：伏せたあとにも"), wake["transcripts"])
-    check("伏せ方の誤り：runs/ がない", not os.path.exists(os.path.join(a.records, "runs")))
+    check("伏せ方の誤り：runs/ がない", not os.path.exists(os.path.join(tmp, "private", "runs")))
 finally:
     records.mask_value = orig
 

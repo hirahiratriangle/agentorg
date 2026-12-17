@@ -89,6 +89,27 @@ security find-generic-password -s agentorg-agents -w | gh secret set AGENTS_GH_T
 security find-generic-password -s agentorg-claude -w | gh secret set CLAUDE_CODE_OAUTH_TOKEN -R <repo>
 ```
 
+## 5. 会話の記録（開発ログ）のトークン
+
+エージェントの会話の記録（読んだもの・使った道具・書いたもの）は、公開の records ブランチには残さず、
+`setup_github.sh` が作る非公開リポジトリ `<repo>-records` に残す（開発ログ）。そこに書くトークンは、エージェント用とは別に作り、
+記録の手順にだけ渡す（エージェントには渡さない）。なければ会話の記録は残らないだけで、部隊は動く。
+
+1. https://github.com/settings/personal-access-tokens で新しい fine-grained token を作る
+2. Repository access：**Only select repositories** → `<name>-records` だけ（アプリが増えたら足す）
+3. Permissions：Contents を Read and write
+4. トークンだけをコピーして、キーチェーンに保管する
+
+```bash
+security add-generic-password -a "$(gh api user --jq .login)" -s agentorg-records -w "$(pbpaste | tr -d '[:space:]')"
+```
+
+```bash
+pbcopy < /dev/null
+```
+
+`scripts/set_secrets.sh <repo>` を流すと、Secrets の `RECORDS_TOKEN` にも入る。
+
 ## 動作確認
 
 1. `python3 .claude/hooks/test_guard.py` → 「126件中 126件が想定どおり」、`python3 .github/scripts/test_records.py` も通る
@@ -110,7 +131,7 @@ gh variable set AGENTS_ENABLED -R <repo> --body false
 ```
 
 終わったら、`records` ブランチの `wakes/<日付>.jsonl` の最後の行（`errors` が空か、`rounds`）と、`snapshots/` に録画が残ったかを見る。
-会話の記録（runs/）は残さない（1.8.0。`transcripts` は「残さない（一式の決まり）」と出る）。
+会話の記録は `<repo>-records` に残る（`transcripts` が「非公開の置き場に残した」。トークンがなければ「残さない（非公開の置き場がない）」）。
 
 **止めるとき**は、`AGENTS_ENABLED` を false にしたうえで、順番待ち・動いている run も取り消す（順番待ちの run は
 入口をもう通っているので、そのままだと動いてしまう）：

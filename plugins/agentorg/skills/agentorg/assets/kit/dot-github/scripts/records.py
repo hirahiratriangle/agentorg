@@ -9,13 +9,14 @@
       前の起動の最後の往復が始まった時刻（UTC）を出す。なければ何も出さない
   python3 records.py end --records DIR --run-id ID --event NAME --start EPOCH --exit CODE
                         --parent FILE --transcripts DIR --guard-diff FILE
-                        [--rounds N --last-round-start TIME] [--keep-transcripts]
+                        [--rounds N --last-round-start TIME] [--runs-dir DIR]
       止めた操作を guard/ID.jsonl に、起動の終わり（往復・分・エラー）を wakes/ に書く。
-      親セッションと各エージェントの実行記録（会話）は、既定では残さない（2026-12-17 依頼者。
-      公開リポジトリに、エージェントが読んだもの全部が残るため）。--keep-transcripts を付けたときだけ、
-      下の確かめをしてから runs/ID/ に残す（agents.yml は付けない）
+      親セッションと各エージェントの実行記録（会話の記録）は、公開の records ブランチには残さない
+      （2026-12-17 依頼者。公開リポジトリに、エージェントが読んだもの全部が残るため）。
+      --runs-dir を渡したときだけ、下の確かめをしてから DIR/runs/ID/ に残す。agents.yml は、
+      記録用の非公開リポジトリ（変数 RECORDS_REPO）があれば、その作業場所を渡す（開発ログとして残す）
 
-実行記録を残すとき（--keep-transcripts）は、公開リポジトリに残すので、残す前に確かめる（README「記録」）。
+実行記録を残すとき（--runs-dir）は、非公開の置き場でも、残す前に確かめる（README「記録」）。
 - トークンの値・トークンの形をした文字列が、どこかにあれば、実行記録は残さない。
   残さなかった理由と範囲（この起動の実行記録すべて、見つかった場所）だけを wakes/ に書く
 - 個人情報らしき文字列は、伏せてから残す。見分け方は guard.py と同じ（find_personal_info）。
@@ -33,7 +34,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 JST = timezone(timedelta(hours=9))
-SECRET_ENVS = ("AGENTS_GH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN")
+SECRET_ENVS = ("AGENTS_GH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", "RECORDS_TOKEN")
 SECRET_SHAPES = re.compile(
     r"gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sk-ant-[A-Za-z0-9_\-]{20,}")
 # 実行記録のうち、残すもの（発言・道具への入力・道具の結果）。システムへの指示文や要求の写しは残さない
@@ -222,7 +223,8 @@ def end(a):
 
     # 集める：親セッション（stream-json）と、Claude Code が手元に残した実行記録（各エージェントを含む）。
     # 残さない（既定）なら集めない
-    keep = bool(getattr(a, "keep_transcripts", False))
+    runs_root = getattr(a, "runs_dir", "") or ""
+    keep = bool(runs_root)
     sources = []
     if keep and a.parent and os.path.exists(a.parent):
         sources.append(("parent.jsonl", a.parent))
@@ -250,7 +252,7 @@ def end(a):
             masked[name] = counts
         kept[name] = rows
 
-    run_dir = os.path.join(a.records, "runs", a.run_id)
+    run_dir = os.path.join(runs_root, "runs", a.run_id)
     if reason is None:
         for name, rows in kept.items():
             out = os.path.join(run_dir, name)
@@ -282,14 +284,14 @@ def end(a):
         "exit": a.exit,
         "rounds": int(getattr(a, "rounds", "")) if str(getattr(a, "rounds", "")).isdigit() else None,
         "last_round_start": getattr(a, "last_round_start", "") or None,
-        "transcripts": ("残さない（一式の決まり）" if not keep else "残した" if reason is None else "残さなかった：" + reason),
+        "transcripts": ("残さない（非公開の置き場がない）" if not keep else "非公開の置き場に残した" if reason is None else "残さなかった：" + reason),
         # 伏せた箇所：{ファイル: {種類: 件数}}。伏せる前の文字列は書かない
         "masked": masked if reason is None else {},
         "guard_stops": len(stops),
         "errors": errors,
     })
     total = sum(n for c in masked.values() for n in c.values()) if reason is None else 0
-    state = "残さない（一式の決まり）" if not keep else "残した" if reason is None else "残さなかった（" + reason + "）"
+    state = "残さない（非公開の置き場がない）" if not keep else "非公開の置き場に残した" if reason is None else "残さなかった（" + reason + "）"
     print(f"実行記録：{state}　伏せた箇所：{total}件　止めた操作：{len(stops)}件")
     for e in errors:
         # GitHub Actions の画面にも出す
@@ -310,7 +312,7 @@ def main():
     p.add_argument("--stderr", default="")
     p.add_argument("--rounds", default="")
     p.add_argument("--last-round-start", default="")
-    p.add_argument("--keep-transcripts", action="store_true")
+    p.add_argument("--runs-dir", default="")
     a = p.parse_args()
     if a.phase == "count":
         print(count(a.records))

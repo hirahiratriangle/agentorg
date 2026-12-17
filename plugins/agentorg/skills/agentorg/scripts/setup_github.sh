@@ -14,6 +14,7 @@
 #      develop ：PR 必須・test 必須・削除と強制 push の禁止。例外なし
 #   4. 止めるスイッチ AGENTS_ENABLED=false
 #   5. Actions の方針：agents.yml だけに issues・issue_comment・pull_request_target・schedule・workflow_dispatch を許す
+#   6. 会話の記録（開発ログ）の非公開リポジトリ <リポジトリ名>-records と、変数 RECORDS_REPO
 #      （公開リポジトリでは、GitHub が既定で pull_request_target を止めているため）
 #
 # しないもの（値をチャットや画面に出さないため、人間が references/setup.md の手順で行う）：
@@ -91,7 +92,23 @@ JSON
   say "作った：agents.yml に出来事を許す"
 fi
 
+say "-- 6. 会話の記録（開発ログ）の非公開の置き場"
+# 公開の records ブランチには会話の記録を残さない。アプリごとの非公開リポジトリ <リポジトリ名>-records に残す
+P="${R}-records"
+if gh repo view "$P" --json name >/dev/null 2>&1; then
+  say "あった：$P"
+else
+  gh repo create "$P" --private --description "$R のエージェント部隊の会話の記録（開発ログ。非公開）" >/dev/null
+  say "作った：$P（非公開）"
+fi
+if gh variable list -R "$R" --json name --jq '.[].name' | grep -qx RECORDS_REPO; then
+  say "あった：RECORDS_REPO"
+else
+  gh variable set RECORDS_REPO -R "$R" --body "$P"
+  say "作った：RECORDS_REPO=$P"
+fi
+
 say "== 済んだ。残りはトークンと Secrets（references/setup.md の 2〜4）"
-for s in AGENTS_GH_TOKEN CLAUDE_CODE_OAUTH_TOKEN; do
+for s in AGENTS_GH_TOKEN CLAUDE_CODE_OAUTH_TOKEN RECORDS_TOKEN; do
   if gh secret list -R "$R" --json name --jq '.[].name' | grep -qx "$s"; then say "Secrets にある：$s"; else say "Secrets にない：$s"; fi
 done
