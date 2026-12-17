@@ -9,11 +9,13 @@
       前の起動の最後の往復が始まった時刻（UTC）を出す。なければ何も出さない
   python3 records.py end --records DIR --run-id ID --event NAME --start EPOCH --exit CODE
                         --parent FILE --transcripts DIR --guard-diff FILE
-                        [--rounds N --last-round-start TIME]
-      親セッションと各エージェントの実行記録を runs/ID/ に、止めた操作を guard/ID.jsonl に、
-      起動の終わりを wakes/ に書く
+                        [--rounds N --last-round-start TIME] [--keep-transcripts]
+      止めた操作を guard/ID.jsonl に、起動の終わり（往復・分・エラー）を wakes/ に書く。
+      親セッションと各エージェントの実行記録（会話）は、既定では残さない（2026-12-17 依頼者。
+      公開リポジトリに、エージェントが読んだもの全部が残るため）。--keep-transcripts を付けたときだけ、
+      下の確かめをしてから runs/ID/ に残す（agents.yml は付けない）
 
-公開リポジトリに残すので、残す前に確かめる（README「記録」）。
+実行記録を残すとき（--keep-transcripts）は、公開リポジトリに残すので、残す前に確かめる（README「記録」）。
 - トークンの値・トークンの形をした文字列が、どこかにあれば、実行記録は残さない。
   残さなかった理由と範囲（この起動の実行記録すべて、見つかった場所）だけを wakes/ に書く
 - 個人情報らしき文字列は、伏せてから残す。見分け方は guard.py と同じ（find_personal_info）。
@@ -218,11 +220,13 @@ def end(a):
     secrets = [os.environ[k] for k in SECRET_ENVS if len(os.environ.get(k, "")) >= 8]
     errors = collect_errors(a.parent, a.stderr, secrets, guard)
 
-    # 集める：親セッション（stream-json）と、Claude Code が手元に残した実行記録（各エージェントを含む）
+    # 集める：親セッション（stream-json）と、Claude Code が手元に残した実行記録（各エージェントを含む）。
+    # 残さない（既定）なら集めない
+    keep = bool(getattr(a, "keep_transcripts", False))
     sources = []
-    if a.parent and os.path.exists(a.parent):
+    if keep and a.parent and os.path.exists(a.parent):
         sources.append(("parent.jsonl", a.parent))
-    if a.transcripts and os.path.isdir(a.transcripts):
+    if keep and a.transcripts and os.path.isdir(a.transcripts):
         for root, _, files in os.walk(a.transcripts):
             for fn in sorted(files):
                 if fn.endswith(".jsonl"):
@@ -278,14 +282,15 @@ def end(a):
         "exit": a.exit,
         "rounds": int(getattr(a, "rounds", "")) if str(getattr(a, "rounds", "")).isdigit() else None,
         "last_round_start": getattr(a, "last_round_start", "") or None,
-        "transcripts": "残した" if reason is None else "残さなかった：" + reason,
+        "transcripts": ("残さない（一式の決まり）" if not keep else "残した" if reason is None else "残さなかった：" + reason),
         # 伏せた箇所：{ファイル: {種類: 件数}}。伏せる前の文字列は書かない
         "masked": masked if reason is None else {},
         "guard_stops": len(stops),
         "errors": errors,
     })
     total = sum(n for c in masked.values() for n in c.values()) if reason is None else 0
-    print(f"実行記録：{'残した' if reason is None else '残さなかった（' + reason + '）'}　伏せた箇所：{total}件　止めた操作：{len(stops)}件")
+    state = "残さない（一式の決まり）" if not keep else "残した" if reason is None else "残さなかった（" + reason + "）"
+    print(f"実行記録：{state}　伏せた箇所：{total}件　止めた操作：{len(stops)}件")
     for e in errors:
         # GitHub Actions の画面にも出す
         print(f"::warning::Claude Code のエラー（{e['kind']}{'・' + str(e['status']) if e['status'] else ''}、{e['count']}回）：{e['text']}")
@@ -305,6 +310,7 @@ def main():
     p.add_argument("--stderr", default="")
     p.add_argument("--rounds", default="")
     p.add_argument("--last-round-start", default="")
+    p.add_argument("--keep-transcripts", action="store_true")
     a = p.parse_args()
     if a.phase == "count":
         print(count(a.records))

@@ -106,7 +106,7 @@ Secrets は、値を画面に出さないよう、人間がキーチェーンか
 
 `references/setup.md` の「動作確認」を順に行う。最後は `AGENTS_ENABLED` を `true` にして手で1回流し、
 **入口（gate）を通ったらすぐ `false` に戻す**（起こされたエージェントの出来事で次の起動が連鎖しないように）。
-10体が起動したか、`records` ブランチに `wakes/`・`runs/`・`guard/` が残ったか、`wakes/` の `errors` が空かを見る。
+10体が起動したか、`records` ブランチに `wakes/`（止めた操作があれば `guard/`）と録画の `snapshots/` が残ったか、`wakes/` の `errors` が空かを見る。
 
 ### 6. 渡す
 

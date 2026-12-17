@@ -3,8 +3,8 @@
 
   python3 .github/scripts/test_records.py
 
-一時フォルダに偽の実行記録を作って records.py end を流し、
-個人情報らしき文字列が伏せられて残ること、伏せる前の文字列が records のどこにも出ないこと、
+一時フォルダに偽の実行記録を作って records.py end を流し、既定では実行記録を残さないこと、
+--keep-transcripts のときは個人情報らしき文字列が伏せられて残ること、伏せる前の文字列が records のどこにも出ないこと、
 トークンらしき文字列があれば残さないことを確かめる。本物の GitHub には触らない。
 """
 import importlib.util, json, os, subprocess, sys, tempfile
@@ -37,7 +37,7 @@ MYNUMBER = "123456789012"
 SECRET_VALUE = "dummy-secret-value-for-test"
 
 
-def run(lines, extra_files=None, env_secret=False):
+def run(lines, extra_files=None, env_secret=False, keep=True):
     tmp = tempfile.mkdtemp(prefix="recordstest-")
     rec = os.path.join(tmp, "records")
     tr = os.path.join(tmp, "projects", "p")
@@ -55,7 +55,7 @@ def run(lines, extra_files=None, env_secret=False):
         env["GH_TOKEN"] = SECRET_VALUE
     p = subprocess.run([sys.executable, R, "end", "--records", rec, "--run-id", "1", "--event", "test",
                         "--start", "0", "--exit", "0", "--parent", parent,
-                        "--transcripts", os.path.join(tmp, "projects")],
+                        "--transcripts", os.path.join(tmp, "projects")] + (["--keep-transcripts"] if keep else []),
                        capture_output=True, text=True, env=env)
     wakes = [json.loads(l) for f in os.listdir(os.path.join(rec, "wakes"))
              for l in open(os.path.join(rec, "wakes", f), encoding="utf-8")]
@@ -99,6 +99,15 @@ check("伏せて残す：wakes/ に種類と件数",
       and wake["masked"].get("transcripts/p/agent-x.jsonl") == {"メールアドレス": 1}, json.dumps(wake["masked"], ensure_ascii=False))
 check("伏せて残す：ログに伏せた件数", "伏せた箇所：5件" in p.stdout, p.stdout)
 
+# 0. 既定（agents.yml）：実行記録（会話）は残さない。wakes/ にはそう書き、エラーは残す
+p, wake, everything, rec = run(lines + [{"type": "result", "is_error": True, "api_error_status": 429, "result": "limit " + EMAIL}],
+                               {"agent-x.jsonl": sub}, keep=False)
+check("残さない：終わりが 0", p.returncode == 0, p.stderr)
+check("残さない：runs/ がない", not os.path.exists(os.path.join(rec, "runs")))
+check("残さない：wakes/ に残さないと書く", wake["transcripts"] == "残さない（一式の決まり）" and wake["masked"] == {}, json.dumps(wake, ensure_ascii=False))
+check("残さない：エラーは伏せて残す", any(e["status"] == 429 for e in wake["errors"]) and EMAIL not in everything, json.dumps(wake["errors"], ensure_ascii=False))
+check("残さない：会話の中身は records のどこにもない", "連絡先は" not in everything)
+
 # 2. 何もないとき → そのまま残し、masked は空
 p, wake, everything, _ = run([assistant({"type": "text", "text": "【jissou】作業を終えた"})])
 check("何もない：残した", wake["transcripts"] == "残した" and wake["masked"] == {}, json.dumps(wake, ensure_ascii=False))
@@ -135,7 +144,7 @@ try:
     with open(parent, "w", encoding="utf-8") as f:
         f.write(json.dumps(assistant({"type": "text", "text": EMAIL}), ensure_ascii=False) + "\n")
     a = type("A", (), dict(records=os.path.join(tmp, "rec"), run_id="1", event="t", start="0", exit="0",
-                           parent=parent, transcripts="", guard_diff="", stderr=""))()
+                           parent=parent, transcripts="", guard_diff="", stderr="", keep_transcripts=True))()
     import contextlib, io
     with contextlib.redirect_stdout(io.StringIO()):
         records.end(a)

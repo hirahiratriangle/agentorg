@@ -109,8 +109,8 @@ gh variable set AGENTS_ENABLED -R <repo> --body true && gh workflow run agents.y
 gh variable set AGENTS_ENABLED -R <repo> --body false
 ```
 
-終わったら、`records` ブランチの `wakes/<日付>.jsonl` の最後の行（`errors` が空か、`transcripts` が「残した」か）と、
-`runs/<起動の番号>/` に10体分の実行記録があるかを見る。
+終わったら、`records` ブランチの `wakes/<日付>.jsonl` の最後の行（`errors` が空か、`rounds`）と、`snapshots/` に録画が残ったかを見る。
+会話の記録（runs/）は残さない（1.8.0。`transcripts` は「残さない（一式の決まり）」と出る）。
 
 **止めるとき**は、`AGENTS_ENABLED` を false にしたうえで、順番待ち・動いている run も取り消す（順番待ちの run は
 入口をもう通っているので、そのままだと動いてしまう）：
