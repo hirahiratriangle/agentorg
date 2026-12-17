@@ -7,7 +7,7 @@
 # 何度流してもよい（あるものは作り直さず、そのまま知らせる）。
 #
 # するもの：
-#   1. ラベル：担当中・停止中・意見割れ・エージェント起票・人間への問い
+#   1. ラベル：担当中・停止中・意見割れ・エージェント起票・人間への問い・受け入れ待ち
 #   2. develop ブランチ（main から）
 #   3. ルールセット
 #      main    ：PR 必須・承認1件・test 必須・削除と強制 push の禁止。Repository admin の例外（PR のときだけ）
@@ -30,7 +30,7 @@ gh api "repos/$R/contents/.github/workflows/test.yml" --silent 2>/dev/null \
   || { say "main に .github/workflows/test.yml がない。一式を main に入れてから流す"; exit 1; }
 
 say "-- 1. ラベル"
-for l in 担当中 停止中 意見割れ エージェント起票 人間への問い; do
+for l in 担当中 停止中 意見割れ エージェント起票 人間への問い 受け入れ待ち; do
   if gh label create "$l" -R "$R" >/dev/null 2>&1; then say "作った：$l"; else say "あった：$l"; fi
 done
 

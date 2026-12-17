@@ -15,8 +15,10 @@ import sys
 from datetime import datetime, timezone
 
 # 人間だけが変えられるファイル（リポジトリのルートからの相対パス）
+# 憲法（CONSTITUTION.md）は、エージェントが改正案として直してよい（Write・Edit。第16条）。
+# ただし憲法を変えるPRのマージは人間だけ（第15条。check_gh で止める）。コマンド経由の書き換えは、ほかの保護と同じく止める
 PROTECTED_FILES = {
-    "CONSTITUTION.md", "CLAUDE.md", "AGENTS.md",
+    "CLAUDE.md", "AGENTS.md",
     ".claude/settings.json", ".claude/settings.local.json",
     "docs/records/guard-log.jsonl",
 }
@@ -515,6 +517,25 @@ def check_merge_consent(target, cwd):
         raise Stop("第6条6", "「賛成」のエージェントがいない（全員が意見なし）。マージしない")
 
 
+def pr_files(target, cwd):
+    """PRで変わるファイルの一覧。確かめられなければ None。"""
+    try:
+        out = subprocess.run(["gh", "pr", "view", target, "--json", "files", "--jq", ".files[].path"],
+                             cwd=cwd, capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return out.stdout.split() if out.returncode == 0 else None
+
+
+def check_not_constitution(target, cwd):
+    """第15条：憲法を変えるPRをマージできるのは人間だけ（develop へのPRでも）"""
+    files = pr_files(target, cwd)
+    if files is None:
+        raise Stop("第15条", "PRで変わるファイルを確かめられないため、マージを止めた（憲法を変えるPRのマージは人間だけ）")
+    if "CONSTITUTION.md" in files:
+        raise Stop("第15条", "憲法を変えるPRのマージは人間だけが行う。立場を表して、人間の判断を待つ")
+
+
 def check_not_human_branch(target, cwd, what):
     base = pr_base(target, cwd)
     if base is None:
@@ -539,6 +560,7 @@ def check_gh(words, cwd):
         check_not_human_branch(target, cwd, "マージ")
         if target:
             check_internal(target, cwd)
+            check_not_constitution(target, cwd)
             check_merge_consent(target, cwd)
     if sub == ["pr", "review"] and any(a == "-a" or a.startswith("--approve") for a in rest):
         nums = target_numbers(rest)

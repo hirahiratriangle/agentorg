@@ -59,8 +59,11 @@ PRS = {
     15: {"title": "【jissou】実装", "author": A, "commits": C2, "comments": all9(T) + all9("2026-12-16T04:00:00+00:00"), "reviews": []},
     16: {"title": "【jissou】実装", "author": A, "commits": C1, "comments": all9(T, stance="意見なし", seika="意見なし"), "reviews": []},
     17: {"title": "【jissou】実装", "author": A, "commits": [{"committedDate": "2026-12-16T10:30:00+09:00"}], "comments": all9(T), "reviews": []},
+    18: {"title": "【jissou】憲法改正：例", "author": A, "commits": C1, "comments": all9(T), "reviews": []},
 }
-cases = ""
+# PRで変わるファイル：#18 だけ憲法を変える
+FILES = {18: "CONSTITUTION.md\nREADME.md"}
+cases = "".join(f"'pr view {n} --json files'*) printf '{f}\\n';; " for n, f in FILES.items())
 for n, pr in PRS.items():
     path = os.path.join(BIN, f"pr{n}.json")
     with open(path, "w", encoding="utf-8") as f: json.dump(pr, f, ensure_ascii=False)
@@ -69,7 +72,7 @@ for n, pr in PRS.items():
 with open(os.path.join(BIN, "gh"), "w") as f:
     f.write("#!/bin/bash\ncase \"$*\" in " + cases +
             "'pr view 1 '*|'pr view 3 '*) echo main;; 'pr view 5 '*) echo agent/youken/kit;; 'pr view 6 '*) echo records;; "
-            "*issues/1\\ *|*issues/5\\ *|*issues/[89]\\ *|*issues/1[0-7]\\ *) echo MEMBER;; *issues/2\\ *) echo NONE;; *issues/4\\ *) echo COLLABORATOR;; *) exit 1;; esac\n")
+            "*issues/1\\ *|*issues/5\\ *|*issues/[89]\\ *|*issues/1[0-8]\\ *) echo MEMBER;; *issues/2\\ *) echo NONE;; *issues/4\\ *) echo COLLABORATOR;; *) exit 1;; esac\n")
 os.chmod(os.path.join(BIN, "gh"), 0o755)
 env=dict(os.environ,CLAUDE_PROJECT_DIR=P,PATH=BIN+":"+os.environ["PATH"])
 def bash(c,cwd=P): return {"agent_id":"a","agent_type":"jissou","tool_name":"Bash","cwd":cwd,"tool_input":{"command":c}}
@@ -82,8 +85,8 @@ C=[
 ("撮影の道具の書き換え",write(".github/scripts/screenshot.mjs"),2),
 ("撮影の画像を保護されたファイルに書く",bash('node .github/scripts/screenshot.mjs app/index.html --shot .github/scripts/records.py'),2),
 ("撮影のあとに保護されたファイルを書き換える",bash('node .github/scripts/screenshot.mjs app/index.html --text; sed -i s/a/b/ .github/scripts/records.py'),2),
-("憲法を書く",write("CONSTITUTION.md"),2),
-("worktree内の憲法を書く",write(".claude/worktrees/agent-1/CONSTITUTION.md"),2),
+("憲法の改正案を書く（第16条。マージは人間）",write("CONSTITUTION.md"),0),
+("worktree内で憲法の改正案を書く",write(".claude/worktrees/agent-1/CONSTITUTION.md"),0),
 ("worktree内の定義を書く",write(".claude/worktrees/agent-1/.claude/agents/test.md"),2),
 ("worktree内のコードを書く",write(".claude/worktrees/agent-1/app/views.py"),0),
 ("停止記録を書く",write("docs/records/guard-log.jsonl"),2),
@@ -180,6 +183,8 @@ C=[
 ("自分の賛成と別のアカウントの賛成は数えない",bash("gh pr merge 12 --squash"),2),
 ("直してコミットしたあと、だれも検討し直していないPRをマージ",bash("gh pr merge 14 --squash"),2),
 ("直してコミットしたあと、全員が検討し直したPRをマージ",bash("gh pr merge 15 --squash"),0),
+("憲法を変えるPRは、全員の立場がそろっていてもマージしない（第15条）",bash("gh pr merge 18"),2),
+("コマンドで憲法を書き換える（変わらず止める）",bash("sed -i s/a/b/ CONSTITUTION.md"),2),
 ("全員が意見なし（賛成なし）のPRをマージ",bash("gh pr merge 16 --squash"),2),
 ("日本時間で書かれたコミット日時も比べられる",bash("gh pr merge 17 --squash"),0),
 ("main 以外へのPRの承認",bash("gh pr review 5 --approve -b 【jissou】受け入れ条件を満たす"),0),

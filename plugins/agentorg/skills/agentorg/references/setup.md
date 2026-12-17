@@ -91,7 +91,7 @@ security find-generic-password -s agentorg-claude -w | gh secret set CLAUDE_CODE
 
 ## 動作確認
 
-1. `python3 .claude/hooks/test_guard.py` → 「124件中 124件が想定どおり」、`python3 .github/scripts/test_records.py` も通る
+1. `python3 .claude/hooks/test_guard.py` → 「126件中 126件が想定どおり」、`python3 .github/scripts/test_records.py` も通る
    （**ターミナルで人間か、リポジトリの外のセッションが流す**。中の親セッションやエージェントからは、フックに止められて流せない）
 2. リポジトリの中で Claude Code を開き（`GH_TOKEN=$(security find-generic-password -s agentorg-agents -w) claude`）、
    「README_エージェント部隊.mdに1行足して」→ 第11条R1で止まる

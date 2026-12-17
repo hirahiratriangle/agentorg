@@ -1,7 +1,6 @@
 {
   "permissions": {
     "deny": [
-      "Edit(./CONSTITUTION.md)",
       "Edit(./CLAUDE.md)",
       "Edit(./AGENTS.md)",
       "Edit(./.claude/agents/**)",
