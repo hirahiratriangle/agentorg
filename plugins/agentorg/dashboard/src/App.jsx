@@ -5,13 +5,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Agents from './Agents.jsx'
 import Conversation from './Conversation.jsx'
 import { build } from './build.js'
-import { REPO, listSnapshotDays, listSnapshots, load, snapshotRaw } from './github.js'
+import { REPO, listSnapshotDays, listSnapshots, load, loadRaw, snapshotRaw } from './github.js'
+import { momentsOf, rawAt } from './timeline.js'
 import { HUMAN, activityByAgent, unansweredOf } from './org.js'
 import { PALETTE, fmt } from './parts.jsx'
 
 const REFRESH_SEC = 60
-// 再生の速さ：1 こまを何ミリ秒見せるか
-const PLAY_MS = 1000
+// 再生の速さ：1 つの出来事を何ミリ秒見せるか
+const SPEEDS = { ゆっくり: 2000, ふつう: 900, はやい: 350 }
+// 再生で組み立てる期間（日）。録画が読む最長と同じ
+const MOVIE_DAYS = 14
 
 const pageOf = () => (location.hash.startsWith('#/agents') ? 'agents' : 'talk')
 
@@ -31,13 +34,14 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [focus, setFocus] = useState(null)
 
-  // 再生：recDays は録画のある日、recDay は選んだ日、recs はその日のこま、at はいま見ているこまの番号。null ならライブ
+  // 再生（動画のように）：録画のこま（なければ今の姿）を元に、出来事の時刻ごとにその時の姿を組み立て直して流す。
+  // movie は { raw, moments }、at はいま見ている出来事の番号。null ならライブ
   const [recDays, setRecDays] = useState([])
   const [recDay, setRecDay] = useState(null)
-  const [recs, setRecs] = useState(null)
+  const [movie, setMovie] = useState(null)
   const [at, setAt] = useState(null)
   const [playing, setPlaying] = useState(false)
-  const raws = useRef(new Map())
+  const [speed, setSpeed] = useState('ふつう')
   const replay = at !== null
 
   const refresh = useCallback(async () => {
@@ -59,49 +63,47 @@ export default function App() {
     return () => clearInterval(t)
   }, [refresh, replay])
 
-  // 再生：こまを読み（一度読んだものは使い回す）、その時刻の様子に組み立てる
+  // 再生：いまの出来事の時刻の姿に組み立てる
   useEffect(() => {
-    if (!replay || !recs?.[at]) return undefined
-    let live = true
-    const rec = recs[at]
-    ;(async () => {
-      try {
-        if (!raws.current.has(rec.path)) raws.current.set(rec.path, await snapshotRaw(rec.path))
-        if (live) {
-          setData(build(raws.current.get(rec.path), { days, asOf: rec.at }))
-          setError(null)
-        }
-      } catch (e) {
-        if (live) setError(String(e.message || e))
-      }
-    })()
-    return () => {
-      live = false
-    }
-  }, [replay, recs, at, days])
+    if (!replay || !movie?.moments.length) return
+    const t = movie.moments[at]
+    setData(build(rawAt(movie.raw, t), { days: MOVIE_DAYS, asOf: new Date(t).toISOString() }))
+  }, [replay, movie, at])
 
   useEffect(() => {
-    if (!playing || !recs) return undefined
+    if (!playing || !movie) return undefined
     const t = setInterval(() => {
       setAt((i) => {
-        if (i >= recs.length - 1) {
+        if (i >= movie.moments.length - 1) {
           setPlaying(false)
           return i
         }
         return i + 1
       })
-    }, PLAY_MS)
+    }, SPEEDS[speed])
     return () => clearInterval(t)
-  }, [playing, recs])
+  }, [playing, movie, speed])
 
+  const play = (raw) => {
+    const moments = momentsOf(raw)
+    if (!moments.length) {
+      setError('再生する出来事がありません')
+      return
+    }
+    setMovie({ raw, moments })
+    setAt(0)
+    setPlaying(true)
+  }
+  // その日の最後のこまを元にする（その日までの出来事がすべて入っている）
   const openDay = async (day) => {
     try {
       const rows = await listSnapshots(day)
-      setPlaying(false)
+      if (!rows.length) {
+        setError(`${day} の録画を読めません`)
+        return
+      }
       setRecDay(day)
-      setRecs(rows)
-      setAt(rows.length ? 0 : null)
-      if (!rows.length) setError(`${day} の録画を読めません`)
+      play(await snapshotRaw(rows[rows.length - 1].path))
     } catch (e) {
       setError(String(e.message || e))
     }
@@ -109,12 +111,13 @@ export default function App() {
   const startReplay = async () => {
     try {
       const ds = await listSnapshotDays()
-      if (!ds.length) {
-        setError('録画はまだありません')
-        return
-      }
       setRecDays(ds)
-      await openDay(ds[0])
+      if (ds.length) await openDay(ds[0])
+      else {
+        // 録画がまだないときは、今の姿から流す
+        setRecDay(null)
+        play(await loadRaw(MOVIE_DAYS))
+      }
     } catch (e) {
       setError(String(e.message || e))
     }
@@ -122,6 +125,7 @@ export default function App() {
   const backToLive = () => {
     setPlaying(false)
     setAt(null)
+    setMovie(null)
   }
 
   const colors = useMemo(() => {
@@ -186,28 +190,37 @@ export default function App() {
           </select>
           {replay ? (
             <>
-              <select value={recDay} onChange={(e) => openDay(e.target.value)} aria-label="録画の日">
-                {recDays.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
+              {recDays.length > 0 && (
+                <select value={recDay ?? ''} onChange={(e) => openDay(e.target.value)} aria-label="録画の日">
+                  {recDays.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button onClick={() => (at >= movie.moments.length - 1 ? (setAt(0), setPlaying(true)) : setPlaying(!playing))}>
+                {playing ? '止める' : at >= movie.moments.length - 1 ? '始めから' : '再生'}
+              </button>
+              <select value={speed} onChange={(e) => setSpeed(e.target.value)} aria-label="速さ">
+                {Object.keys(SPEEDS).map((k) => (
+                  <option key={k}>{k}</option>
                 ))}
               </select>
-              <button onClick={() => setPlaying(!playing)}>{playing ? '止める' : '再生'}</button>
               <input
                 type="range"
                 className="seek"
                 min={0}
-                max={recs.length - 1}
+                max={movie.moments.length - 1}
                 value={at}
                 onChange={(e) => {
                   setPlaying(false)
                   setAt(Number(e.target.value))
                 }}
-                aria-label="録画の時刻"
+                aria-label="再生の時刻"
               />
-              <span className="muted small">
-                {fmt(recs[at].at)}（{at + 1}/{recs.length}）
+              <span className="muted small clock">
+                {fmt(new Date(movie.moments[at]).toISOString())}（{at + 1}/{movie.moments.length}）
               </span>
               <button onClick={backToLive}>ライブ</button>
             </>

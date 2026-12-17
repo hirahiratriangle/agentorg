@@ -23,6 +23,11 @@ async function get(path, { raw = false, optional = false } = {}) {
   return raw ? r.text() : r.json()
 }
 
+/** 今の姿の raw（動画の再生の元。録画がまだないとき）。 */
+export async function loadRaw(days) {
+  return fetchRaw(get, days)
+}
+
 /** 今の様子を読む（ライブ）。 */
 export async function load(days) {
   return build(await fetchRaw(get, days), { days, asOf: new Date().toISOString() })

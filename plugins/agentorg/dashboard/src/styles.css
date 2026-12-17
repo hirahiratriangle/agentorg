@@ -114,3 +114,11 @@ th.vert .who::before { margin: 0 0 3px; }
 .card-role { font-size: 13px; flex: 1; }
 .card button { align-self: flex-start; }
 .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+
+/* 再生のとき：新しい発言・Issue・PR は浮かび上がり、状態が変わった印は光る（ライブでも、新しく出たものに付く） */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes flash { 0% { box-shadow: 0 0 0 0 currentColor; } 40% { box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 35%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.msg, .appear { animation: rise .45s ease-out both; }
+.flash { animation: flash .9s ease-out; }
+.clock { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .msg, .appear, .flash { animation: none; } }

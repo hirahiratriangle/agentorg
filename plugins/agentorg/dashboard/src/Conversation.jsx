@@ -62,14 +62,14 @@ function ThreadList({ title, items, colors, counts, thread, onThread, consents }
           const [label, cls] = THREAD_STATE[t.state] || [t.state, 'muted']
           const c = consents[t.number]
           return (
-            <li key={t.number}>
+            <li key={t.number} className="appear">
               <button className={`thread ${thread === t.number ? 'on' : ''}`} onClick={() => onThread(thread === t.number ? null : t.number)}>
                 <div className="thread-head">
                   <span className="muted">#{t.number}</span> <span className="thread-title">{t.title}</span>
                 </div>
                 <div className="thread-meta small">
                   <Who name={t.who} color={colors[t.who]} />
-                  <span className={`pill tiny ${cls}`}>{label}</span>
+                  <span key={t.state} className={`pill tiny flash ${cls}`}>{label}</span>
                   {t.want && <span className="pill tiny live">作りたいもの</span>}
                   {c && <span className={`pill tiny ${STATE_CLASS[c.state]}`}>{c.state}</span>}
                   {t.labels.filter((l) => LABEL_CLASS[l] && l !== 'エージェント起票').map((l) => (
@@ -178,7 +178,7 @@ export default function Conversation({ data, colors, names, unanswered, thread, 
         {thread != null && consents[thread] && <ConsentRow c={consents[thread]} names={names} colors={colors} />}
         <ol className="chat" ref={box}>
           {events.map((e, i) => (
-            <Message key={`${e.url}-${i}`} e={e} color={colors[e.who]} colors={colors} waiting={waitingByUrl[e.url] || []} asOf={data.asOf} onThread={setThread} />
+            <Message key={e.url || i} e={e} color={colors[e.who]} colors={colors} waiting={waitingByUrl[e.url] || []} asOf={data.asOf} onThread={setThread} />
           ))}
           {events.length === 0 && <li className="muted">この期間の発言はありません。</li>}
         </ol>
