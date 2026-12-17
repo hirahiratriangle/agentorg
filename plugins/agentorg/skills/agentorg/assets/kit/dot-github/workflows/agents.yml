@@ -169,11 +169,6 @@ jobs:
           git -C "$RECORDS" add -A
           git -C "$RECORDS" commit -q -m "起こす：${{ github.run_id }}（${{ github.event_name }}）"
           git -C "$RECORDS" push -q origin records
-          if [ -n "$PRIVATE" ]; then
-            git -C "$PRIVATE" add -A
-            git -C "$PRIVATE" commit -q -m "会話の記録：${{ github.run_id }}（${{ github.event_name }}）" || true
-            git -C "$PRIVATE" push -q origin HEAD:main || echo "::warning::会話の記録を非公開の置き場に push できなかった"
-          fi
           echo "go=true" >> "$GITHUB_OUTPUT"
           echo "start=$(date +%s)" >> "$GITHUB_OUTPUT"
 
@@ -276,3 +271,8 @@ jobs:
           git -C "$RECORDS" add -A
           git -C "$RECORDS" commit -q -m "記録：${{ github.run_id }}（${{ github.event_name }}）" || true
           git -C "$RECORDS" push -q origin records
+          if [ -n "$PRIVATE" ]; then
+            git -C "$PRIVATE" add -A
+            git -C "$PRIVATE" commit -q -m "会話の記録：${{ github.run_id }}（${{ github.event_name }}）" || true
+            git -C "$PRIVATE" push -q origin HEAD:main || echo "::warning::会話の記録を非公開の置き場に push できなかった"
+          fi
