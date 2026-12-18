@@ -11,22 +11,17 @@ import { HUMAN, activityByAgent, unansweredOf } from './org.js'
 import { PALETTE, fmt } from './parts.jsx'
 
 const REFRESH_SEC = 60
-// 再生の速さ：出来事ごとに、いちばん新しい発言を読み終えられるだけ止まる（字数 × 1 字のミリ秒。最短と最長の間で）
-const SPEEDS = { ゆっくり: { perChar: 90, min: 1500 }, ふつう: { perChar: 50, min: 900 }, はやい: { perChar: 20, min: 400 } }
-const MAX_STAY = 30000
+// 再生の速さ：1 つの出来事を見せるミリ秒。画面の動き（会話・Issue・PR の移り変わり）が分かればよく、
+// 文章を読み切れる速さにはしない（2026-12-19 依頼者。読みたいときは止めて、こまを送る）
+const SPEEDS = { ゆっくり: 1000, ふつう: 400, はやい: 150 }
 // 再生で組み立てる期間（日）。録画が読む最長と同じ
 const MOVIE_DAYS = 14
 
-// その時刻に出た発言を読み終えられるだけの時間（ミリ秒）
-function stayOf(data, now, { perChar, min }) {
-  const chars = data.events.filter((e) => Date.parse(e.at) === now).reduce((n, e) => n + (e.body || e.text || '').length, 0)
-  return Math.min(MAX_STAY, Math.max(min, chars * perChar))
-}
 
 const pageOf = () => (location.hash.startsWith('#/agents') ? 'agents' : 'talk')
 
 // film を渡すと「フィルム」（動画を作るとき。.github/scripts/movie.mjs が使う）になる：
-// 録画の再生の姿を、外から渡された番号のこまで描き、描き終えたら window.__filmReady に { at, stay }（見せるミリ秒）を置く。
+// 録画の再生の姿を、外から渡された番号のこまで描き、描き終えたら window.__filmReady に { at, stay }（見せるミリ秒。再生の「ふつう」）を置く。
 // GitHub は読まない（film.raw だけを使う）
 export default function App({ film = null }) {
   const [page, setPage] = useState(pageOf)
@@ -85,7 +80,7 @@ export default function App({ film = null }) {
   // フィルム：描き終えたら、そのこまを見せる時間（ふつうの速さで読める長さ）を知らせる
   useEffect(() => {
     if (!film || builtAt !== at || !data) return undefined
-    const stay = stayOf(data, movie.moments[at], SPEEDS.ふつう)
+    const stay = SPEEDS.ふつう
     window.__filmGo = (i) => {
       if (i === at) return // 同じこまなら描き直さない（いまの知らせのまま）
       window.__filmReady = null
@@ -99,14 +94,13 @@ export default function App({ film = null }) {
     }
   }, [film, builtAt, at, data, movie])
 
-  // 次の出来事へ。いまの時刻に出た発言の字数に合わせて、読めるだけ止まる
+  // 次の出来事へ（速さごとに決まった間で）
   useEffect(() => {
     if (!playing || !movie || !data) return undefined
-    const now = movie.moments[at]
     const t = setTimeout(() => {
       if (at >= movie.moments.length - 1) setPlaying(false)
       else setAt(at + 1)
-    }, stayOf(data, now, SPEEDS[speed]))
+    }, SPEEDS[speed])
     return () => clearTimeout(t)
   }, [playing, movie, speed, at, data])
 
