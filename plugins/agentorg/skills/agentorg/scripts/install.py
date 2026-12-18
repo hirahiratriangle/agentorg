@@ -37,6 +37,7 @@ MECHANISM = (
     '.claude/hooks/guard.py', '.claude/hooks/test_guard.py', '.claude/settings.json',
     '.github/workflows/agents.yml', '.github/workflows/test.yml', '.github/workflows/movie.yml',
     '.github/scripts/records.py', '.github/scripts/moved.py', '.github/scripts/test_records.py',
+    '.github/scripts/todo.py', '.github/scripts/test_todo.py',
     '.github/scripts/record.mjs', '.github/scripts/screenshot.mjs',
     '.github/scripts/film-data.mjs', '.github/scripts/movie.mjs', '.github/scripts/film/film.js',
     'docs/records/TEMPLATE.md',
