@@ -34,8 +34,10 @@ hirahiraroom「実践：エージェント組織でアプリケーションを�
 | `CONSTITUTION.md` | 憲法 v1.0（全8章17条）。価値の優先順位・覆せない条項・組織・場・人間の役割・記録・改正 |
 | `CLAUDE.md`・`AGENTS.md` | 憲法を読み込ませ、アプリの文脈と、親セッション（場）の決まりを書く |
 | `.claude/agents/*.md` | 10体：chousei（調整・9）・kaizen（改善・7）・youken（要件・2）・jissou（実装・5）・test（テスト・6）・shugo（守護・1）・kiroku（記録・4）・seika（成果確認・3）・hantai（反対役・8）・riyousha（ユーザー・9タイプすべて） |
-| `.claude/settings.json`・`.claude/hooks/guard.py`・`test_guard.py` | 違憲審査フックと、その確認（126件） |
+| `.claude/settings.json`・`.claude/hooks/guard.py`・`test_guard.py` | 違憲審査フックと、その確認（130件） |
 | `.github/workflows/agents.yml`・`.github/scripts/moved.py`・`records.py`・`test_records.py` | 全員を起こす仕組み（往復つき）と、記録を `records` ブランチに残す仕組み |
+| `.github/scripts/todo.py`・`test_todo.py` | 全員を起こす前に、LLM を使わずに「いまの状態とやること」を計算して渡す |
+| `.github/scripts/backlog.py`・`test_backlog.py`・`docs/backlog/TEMPLATE.md` | バックログ（受け入れ条件と実装・テストの対応表）と、その確かめ。条件が変わったのに実装とテストが古いままのところを見つけ、test.yml で止める（憲法第6条15） |
 | `.github/scripts/screenshot.mjs` | 画面を撮る道具。エージェントが作った Web 画面を画像にして確かめる（Chrome・日本語の字体・puppeteer-core は agents.yml が用意する） |
 | `.github/scripts/record.mjs` | 可視化ツールの録画。起動の終わりの様子を `records` ブランチの `snapshots/` に残す（`dashboard/` の `npm run build:recorder` で作る） |
 | `.github/workflows/movie.yml`・`.github/scripts/film-data.mjs`・`movie.mjs`・`film/film.js` | 部隊の活動が完全に終わったら（10体全員が「作業を終えた」と書いたら）、制作の様子を MP4 にしてリリース「制作の記録：#番号」に置く。画面は録画の再生と同じ（`film-data.mjs` は `npm run build:recorder`、`film/film.js` は `npm run build:film` で作る） |
@@ -92,7 +94,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/agentorg/scripts/install.py" --check <リ�
 
 ### 3. 確かめて、main に入れる
 
-- `python3 .claude/hooks/test_guard.py` → 「126件中 126件が想定どおり」、`python3 .github/scripts/test_records.py` も通る
+- `python3 .claude/hooks/test_guard.py` → 「130件中 130件が想定どおり」、`python3 .github/scripts/test_records.py` も通る
   （**ターミナルで人間か、リポジトリの外のセッションが流す**）
 - コミットは中身ごとに分け、日本語で書く。PR を出し、test チェックを通して、人間が受け入れてマージする
   （憲法を含むので、マージは人間の役目）

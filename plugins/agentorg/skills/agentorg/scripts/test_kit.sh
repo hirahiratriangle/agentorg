@@ -33,5 +33,7 @@ node --check .github/scripts/film/film.js || { echo "NG：フィルムの画面�
 python3 .claude/hooks/test_guard.py | tail -1
 python3 .github/scripts/test_records.py 2>&1 | tail -1
 python3 .github/scripts/test_todo.py 2>&1 | tail -1
+python3 .github/scripts/test_backlog.py 2>&1 | tail -1
+python3 .github/scripts/backlog.py
 python3 "$HERE/install.py" --upgrade "$T/app" | grep -v 'agentorg.json' || true
 echo "OK：一式は入り、確かめが通った"
