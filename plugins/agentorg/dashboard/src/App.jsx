@@ -17,9 +17,18 @@ const MAX_STAY = 30000
 // 再生で組み立てる期間（日）。録画が読む最長と同じ
 const MOVIE_DAYS = 14
 
+// その時刻に出た発言を読み終えられるだけの時間（ミリ秒）
+function stayOf(data, now, { perChar, min }) {
+  const chars = data.events.filter((e) => Date.parse(e.at) === now).reduce((n, e) => n + (e.body || e.text || '').length, 0)
+  return Math.min(MAX_STAY, Math.max(min, chars * perChar))
+}
+
 const pageOf = () => (location.hash.startsWith('#/agents') ? 'agents' : 'talk')
 
-export default function App() {
+// film を渡すと「フィルム」（動画を作るとき。.github/scripts/movie.mjs が使う）になる：
+// 録画の再生の姿を、外から渡された番号のこまで描き、描き終えたら window.__filmReady に { at, stay }（見せるミリ秒）を置く。
+// GitHub は読まない（film.raw だけを使う）
+export default function App({ film = null }) {
   const [page, setPage] = useState(pageOf)
   const [thread, setThread] = useState(null)
   const [agent, setAgent] = useState(null)
@@ -39,8 +48,9 @@ export default function App() {
   // movie は { raw, moments }、at はいま見ている出来事の番号。null ならライブ
   const [recDays, setRecDays] = useState([])
   const [recDay, setRecDay] = useState(null)
-  const [movie, setMovie] = useState(null)
-  const [at, setAt] = useState(null)
+  const [movie, setMovie] = useState(film)
+  const [at, setAt] = useState(film ? 0 : null)
+  const [builtAt, setBuiltAt] = useState(null)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState('ふつう')
   const replay = at !== null
@@ -69,18 +79,34 @@ export default function App() {
     if (!replay || !movie?.moments.length) return
     const t = movie.moments[at]
     setData(build(rawAt(movie.raw, t), { days: MOVIE_DAYS, asOf: new Date(t).toISOString() }))
+    setBuiltAt(at)
   }, [replay, movie, at])
+
+  // フィルム：描き終えたら、そのこまを見せる時間（ふつうの速さで読める長さ）を知らせる
+  useEffect(() => {
+    if (!film || builtAt !== at || !data) return undefined
+    const stay = stayOf(data, movie.moments[at], SPEEDS.ふつう)
+    window.__filmGo = (i) => {
+      if (i === at) return // 同じこまなら描き直さない（いまの知らせのまま）
+      window.__filmReady = null
+      setAt(i)
+    }
+    let f2
+    const f1 = requestAnimationFrame(() => (f2 = requestAnimationFrame(() => (window.__filmReady = { at, stay }))))
+    return () => {
+      cancelAnimationFrame(f1)
+      cancelAnimationFrame(f2)
+    }
+  }, [film, builtAt, at, data, movie])
 
   // 次の出来事へ。いまの時刻に出た発言の字数に合わせて、読めるだけ止まる
   useEffect(() => {
     if (!playing || !movie || !data) return undefined
     const now = movie.moments[at]
-    const chars = data.events.filter((e) => Date.parse(e.at) === now).reduce((n, e) => n + (e.body || e.text || '').length, 0)
-    const { perChar, min } = SPEEDS[speed]
     const t = setTimeout(() => {
       if (at >= movie.moments.length - 1) setPlaying(false)
       else setAt(at + 1)
-    }, Math.min(MAX_STAY, Math.max(min, chars * perChar)))
+    }, stayOf(data, now, SPEEDS[speed]))
     return () => clearTimeout(t)
   }, [playing, movie, speed, at, data])
 
@@ -177,6 +203,11 @@ export default function App() {
             自己紹介
           </a>
         </nav>
+        {film ? (
+          <div className="controls">
+            <span className="muted small clock">{fmt(new Date(movie.moments[at]).toISOString())}</span>
+          </div>
+        ) : (
         <div className="controls">
           <span className={`pill ${data.enabled === 'true' ? 'ok' : data.enabled === 'false' ? 'muted' : 'wait'}`} title="Variables の AGENTS_ENABLED（止めるスイッチ）">
             起こす仕組み：{data.enabled === 'true' ? 'オン' : data.enabled === 'false' ? 'オフ' : '読めない'}
@@ -234,6 +265,7 @@ export default function App() {
             </>
           )}
         </div>
+        )}
       </header>
       {error && <p className="error">{error}</p>}
       {page === 'agents' ? (

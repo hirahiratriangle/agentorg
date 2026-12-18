@@ -84,20 +84,34 @@ const outDir = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : fileURLToPat
 const recorderOut = fileURLToPath(new URL('../skills/agentorg/assets/kit/dot-github/scripts', import.meta.url))
 
 export default defineConfig(({ command, mode }) => {
-  if (command === 'build' && mode === 'recorder') {
+  if (command === 'build' && (mode === 'recorder' || mode === 'filmdata')) {
+    // 録画（record.mjs）と動画のもと（film-data.mjs）を、それぞれ 1 つのファイルにまとめる。
     // ファイルの頭の説明は、package.json の build:recorder がまとめたあとに足す
+    const [src, name] = mode === 'recorder' ? ['./src/record.js', 'record.mjs'] : ['./src/filmdata.js', 'film-data.mjs']
     return {
       build: {
-        ssr: fileURLToPath(new URL('./src/record.js', import.meta.url)),
+        ssr: fileURLToPath(new URL(src, import.meta.url)),
         outDir: recorderOut,
         emptyOutDir: false,
         target: 'node20',
         minify: false,
+        rollupOptions: { output: { entryFileNames: name, format: 'es' } },
+      },
+    }
+  }
+  if (command === 'build' && mode === 'film') {
+    // フィルム（動画を作るときの画面）。一式の .github/scripts/film/ に出す（npm run build:film）
+    return {
+      plugins: [react()],
+      define: { __APP_REPO__: JSON.stringify('') },
+      base: './',
+      build: {
+        outDir: fileURLToPath(new URL('../skills/agentorg/assets/kit/dot-github/scripts/film', import.meta.url)),
+        emptyOutDir: true,
+        target: 'es2022',
         rollupOptions: {
-          output: {
-            entryFileNames: 'record.mjs',
-            format: 'es',
-          },
+          input: fileURLToPath(new URL('./src/film.jsx', import.meta.url)),
+          output: { entryFileNames: 'film.js', assetFileNames: 'film[extname]', inlineDynamicImports: true, format: 'iife' },
         },
       },
     }

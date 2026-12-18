@@ -38,6 +38,7 @@ hirahiraroom「実践：エージェント組織でアプリケーションを�
 | `.github/workflows/agents.yml`・`.github/scripts/moved.py`・`records.py`・`test_records.py` | 全員を起こす仕組み（往復つき）と、記録を `records` ブランチに残す仕組み |
 | `.github/scripts/screenshot.mjs` | 画面を撮る道具。エージェントが作った Web 画面を画像にして確かめる（Chrome・日本語の字体・puppeteer-core は agents.yml が用意する） |
 | `.github/scripts/record.mjs` | 可視化ツールの録画。起動の終わりの様子を `records` ブランチの `snapshots/` に残す（`dashboard/` の `npm run build:recorder` で作る） |
+| `.github/workflows/movie.yml`・`.github/scripts/film-data.mjs`・`movie.mjs`・`film/film.js` | 部隊の活動が完全に終わったら（10体全員が「作業を終えた」と書いたら）、制作の様子を MP4 にしてリリース「制作の記録：#番号」に置く。画面は録画の再生と同じ（`film-data.mjs` は `npm run build:recorder`、`film/film.js` は `npm run build:film` で作る） |
 | `.github/workflows/test.yml` | PR のたびに仕組みのテストと、アプリのテスト（ルートの `test.sh`）を流す。ルールセットが必須にするチェック「test」 |
 | `README_エージェント部隊.md`・`docs/records/TEMPLATE.md` | 一式の説明と、運用記録のひな形 |
 | `.claude/agentorg.json` | 入れたときの値と版（版を上げるときに使う） |
