@@ -145,7 +145,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/agentorg/scripts/install.py" --upgrade <�
   運用記録（kiroku）と `records` ブランチと見える化の画面で見る
 - **トークンの値はチャットにも Issue にも貼らない。** キーチェーンから Secrets に流し込む（`scripts/set_secrets.sh`・`references/setup.md`）。
   トークンを作る・キーチェーンに保管する・Secrets に入れるのは人間の作業（Claude は値を扱わない）
-- 起こす仕組みは Claude の契約の利用上限を、手元の Claude と、部隊を入れたほかのアプリと共有する。1日12回・1回10体
+- 起こす仕組みは Claude の契約の利用上限を、手元の Claude と、部隊を入れたほかのアプリと共有する。1日の回数の上限はなく、1回10体
   （往復で最大30体分）なので、上限に当たると起動の途中で止まる（`wakes/` の `errors` に残る）。動かすアプリは
   `AGENTS_ENABLED` で絞る
 - main のルールセットには「Repository admin」の例外がある。承認できる人がいないので、人間が最後の受け入れで
