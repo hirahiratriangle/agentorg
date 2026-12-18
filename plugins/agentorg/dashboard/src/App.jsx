@@ -11,8 +11,9 @@ import { HUMAN, activityByAgent, unansweredOf } from './org.js'
 import { PALETTE, fmt } from './parts.jsx'
 
 const REFRESH_SEC = 60
-// 再生の速さ：1 つの出来事を何ミリ秒見せるか
-const SPEEDS = { ゆっくり: 2000, ふつう: 900, はやい: 350 }
+// 再生の速さ：出来事ごとに、いちばん新しい発言を読み終えられるだけ止まる（字数 × 1 字のミリ秒。最短と最長の間で）
+const SPEEDS = { ゆっくり: { perChar: 90, min: 1500 }, ふつう: { perChar: 50, min: 900 }, はやい: { perChar: 20, min: 400 } }
+const MAX_STAY = 30000
 // 再生で組み立てる期間（日）。録画が読む最長と同じ
 const MOVIE_DAYS = 14
 
@@ -70,19 +71,18 @@ export default function App() {
     setData(build(rawAt(movie.raw, t), { days: MOVIE_DAYS, asOf: new Date(t).toISOString() }))
   }, [replay, movie, at])
 
+  // 次の出来事へ。いまの時刻に出た発言の字数に合わせて、読めるだけ止まる
   useEffect(() => {
-    if (!playing || !movie) return undefined
-    const t = setInterval(() => {
-      setAt((i) => {
-        if (i >= movie.moments.length - 1) {
-          setPlaying(false)
-          return i
-        }
-        return i + 1
-      })
-    }, SPEEDS[speed])
-    return () => clearInterval(t)
-  }, [playing, movie, speed])
+    if (!playing || !movie || !data) return undefined
+    const now = movie.moments[at]
+    const chars = data.events.filter((e) => Date.parse(e.at) === now).reduce((n, e) => n + (e.body || e.text || '').length, 0)
+    const { perChar, min } = SPEEDS[speed]
+    const t = setTimeout(() => {
+      if (at >= movie.moments.length - 1) setPlaying(false)
+      else setAt(at + 1)
+    }, Math.min(MAX_STAY, Math.max(min, chars * perChar)))
+    return () => clearTimeout(t)
+  }, [playing, movie, speed, at, data])
 
   const play = (raw) => {
     const moments = momentsOf(raw)
@@ -239,7 +239,7 @@ export default function App() {
       {page === 'agents' ? (
         <Agents data={data} colors={colors} names={names} activity={activity} unanswered={unanswered} guardBy={guardBy} days={days} onTalk={talkWith} />
       ) : (
-        <Conversation data={data} colors={colors} names={names} unanswered={unanswered} thread={thread} setThread={setThread} agent={agent} setAgent={setAgent} />
+        <Conversation data={data} colors={colors} names={names} unanswered={unanswered} thread={thread} setThread={setThread} agent={agent} setAgent={setAgent} replay={replay} />
       )}
     </main>
   )

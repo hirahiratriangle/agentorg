@@ -122,3 +122,4 @@ th.vert .who::before { margin: 0 0 3px; }
 .flash { animation: flash .9s ease-out; }
 .clock { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .msg, .appear, .flash { animation: none; } }
+.msg.latest .bubble { outline: 2px solid color-mix(in srgb, var(--c) 55%, transparent); }

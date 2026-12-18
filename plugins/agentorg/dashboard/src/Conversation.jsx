@@ -6,8 +6,12 @@ import { Avatar, KIND, LABEL_CLASS, STANCE_MARK, STATE_CLASS, THREAD_STATE, Who,
 
 const SHOW = 300
 
-function Message({ e, color, colors, waiting, asOf, onThread }) {
-  const [open, setOpen] = useState(false)
+function Message({ e, color, colors, waiting, asOf, onThread, latest, replay }) {
+  // 再生のときは、いちばん新しい発言を全文で開いておく（1件ずつ読めるように）
+  const [open, setOpen] = useState(Boolean(replay && latest))
+  useEffect(() => {
+    if (replay && latest) setOpen(true)
+  }, [replay, latest])
   // 決まった行数を超えたら、残りを畳む（「続きを表示」で開く）
   const [long, setLong] = useState(false)
   const body = useRef(null)
@@ -16,7 +20,7 @@ function Message({ e, color, colors, waiting, asOf, onThread }) {
   }, [e.body, e.text, open])
   const human = e.who === HUMAN
   return (
-    <li className={`msg ${human ? 'human' : ''}`} style={{ '--c': color }}>
+    <li className={`msg ${human ? 'human' : ''} ${replay && latest ? 'latest' : ''}`} style={{ '--c': color }} data-latest={latest ? '1' : undefined}>
       <Avatar name={e.who} color={color} />
       <div className="bubble">
         <div className="msg-head">
@@ -106,7 +110,7 @@ function ConsentRow({ c, names, colors }) {
   )
 }
 
-export default function Conversation({ data, colors, names, unanswered, thread, setThread, agent, setAgent }) {
+export default function Conversation({ data, colors, names, unanswered, thread, setThread, agent, setAgent, replay }) {
   const consents = useMemo(() => Object.fromEntries(data.consents.map((c) => [c.pr.number, c])), [data])
   const waitingByUrl = useMemo(() => {
     const m = {}
@@ -134,9 +138,14 @@ export default function Conversation({ data, colors, names, unanswered, thread, 
     [data, thread, agent],
   )
   const box = useRef(null)
+  // ライブでは下まで送る。再生では、いちばん新しい発言の頭が見えるところまで送る（長い発言も上から読める）
   useEffect(() => {
-    if (box.current) box.current.scrollTop = box.current.scrollHeight
-  }, [events])
+    const el = box.current
+    if (!el) return
+    const last = replay ? el.querySelector('[data-latest="1"]') : null
+    if (last) el.scrollTop += last.getBoundingClientRect().top - el.getBoundingClientRect().top - 12
+    else el.scrollTop = el.scrollHeight
+  }, [events, replay])
 
   const current = thread != null ? data.threads.find((t) => t.number === thread) : null
   return (
@@ -178,7 +187,7 @@ export default function Conversation({ data, colors, names, unanswered, thread, 
         {thread != null && consents[thread] && <ConsentRow c={consents[thread]} names={names} colors={colors} />}
         <ol className="chat" ref={box}>
           {events.map((e, i) => (
-            <Message key={e.url || i} e={e} color={colors[e.who]} colors={colors} waiting={waitingByUrl[e.url] || []} asOf={data.asOf} onThread={setThread} />
+            <Message key={e.url || i} e={e} color={colors[e.who]} colors={colors} waiting={waitingByUrl[e.url] || []} asOf={data.asOf} onThread={setThread} latest={i === events.length - 1} replay={replay} />
           ))}
           {events.length === 0 && <li className="muted">この期間の発言はありません。</li>}
         </ol>
