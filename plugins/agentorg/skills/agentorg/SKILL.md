@@ -39,8 +39,8 @@ hirahiraroom「実践：エージェント組織でアプリケーションを�
 | `.github/scripts/todo.py`・`test_todo.py` | 全員を起こす前に、LLM を使わずに「いまの状態とやること」を計算して渡す |
 | `.github/scripts/backlog.py`・`test_backlog.py`・`docs/backlog/TEMPLATE.md` | バックログ（受け入れ条件と実装・テストの対応表）と、その確かめ。条件が変わったのに実装とテストが古いままのところを見つけ、test.yml で止める（憲法第6条15） |
 | `.github/scripts/screenshot.mjs` | 画面を撮る道具。エージェントが作った Web 画面を画像にして確かめる（Chrome・日本語の字体・puppeteer-core は agents.yml が用意する） |
-| `.github/scripts/record.mjs` | 可視化ツールの録画。起動の終わりの様子を `records` ブランチの `snapshots/` に残す（`dashboard/` の `npm run build:recorder` で作る） |
-| `.github/workflows/movie.yml`・`.github/scripts/film-data.mjs`・`movie.mjs`・`film/film.js` | 部隊の活動が完全に終わったら（10体全員が「作業を終えた」と書いたら）、制作の様子を MP4 にしてリリース「制作の記録：#番号」に置く。画面は録画の再生と同じ（`film-data.mjs` は `npm run build:recorder`、`film/film.js` は `npm run build:film` で作る） |
+| `.github/scripts/record.mjs` | 可視化ツールの録画。すべての活動が終わったときに 1 回、`records` ブランチの `snapshots/` に残す（`dashboard/` の `npm run build:recorder` で作る） |
+| `.github/workflows/movie.yml`・`.github/scripts/finished.py`・`test_finished.py`・`film-data.mjs`・`movie.mjs`・`film/film.js` | すべての活動が終わったら（10体の宣言がそろい、chousei がそれを書き、部隊の PR が開いていないとき）、録画を残し、制作の様子を MP4 にしてリリース「制作の記録：#番号」に置く。画面は録画の再生と同じ（`film-data.mjs` は `npm run build:recorder`、`film/film.js` は `npm run build:film` で作る） |
 | `.github/workflows/test.yml` | PR のたびに仕組みのテストと、アプリのテスト（ルートの `test.sh`）を流す。ルールセットが必須にするチェック「test」 |
 | `README_エージェント部隊.md`・`docs/records/TEMPLATE.md` | 一式の説明と、運用記録のひな形 |
 | `.claude/agentorg.json` | 入れたときの値と版（版を上げるときに使う） |
@@ -109,7 +109,7 @@ Secrets は、値を画面に出さないよう、人間がキーチェーンか
 
 `references/setup.md` の「動作確認」を順に行う。最後は `AGENTS_ENABLED` を `true` にして手で1回流し、
 **入口（gate）を通ったらすぐ `false` に戻す**（起こされたエージェントの出来事で次の起動が連鎖しないように）。
-10体が起動したか、`records` ブランチに `wakes/`（止めた操作があれば `guard/`）と録画の `snapshots/` が残ったか、`wakes/` の `errors` が空かを見る。
+10体が起動したか、`records` ブランチに `wakes/`（止めた操作があれば `guard/`）が残ったか、`wakes/` の `errors` が空かを見る。
 
 ### 6. 渡す
 

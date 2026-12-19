@@ -1,4 +1,4 @@
-// 部隊の様子を 1 こま録画する（Node。agents.yml が起動の終わりに呼ぶ）。
+// 部隊の様子を 1 こま録画する（Node。すべての活動が終わったときに movie.yml が呼ぶ）。
 //
 //   node .github/scripts/record.mjs --records <records ブランチの作業場所>
 //

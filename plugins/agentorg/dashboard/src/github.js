@@ -33,7 +33,7 @@ export async function load(days) {
   return build(await fetchRaw(get, days), { days, asOf: new Date().toISOString() })
 }
 
-// ---- 録画の再生。録画は部隊の起動ごとに、records ブランチの snapshots/〈日本時間の日付〉/ に残る（record.js） ----
+// ---- 録画の再生。録画はすべての活動が終わったときに 1 回（movie.yml）、records ブランチの snapshots/〈日本時間の日付〉/ に残る（record.js） ----
 
 /** 録画のある日（新しい順）。 */
 export async function listSnapshotDays() {

@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:recorder": "vite build --mode recorder && vite build --mode filmdata && node -e \"const fs=require('fs'),d='../skills/agentorg/assets/kit/dot-github/scripts/';const h={'record.mjs':'// 部隊の様子を 1 こま録画する（agents.yml が起動の終わりに呼ぶ）。','film-data.mjs':'// 動画のもとになる録画のデータを作る（movie.yml が、部隊の活動が完全に終わったときに呼ぶ）。'};for(const f in h){fs.writeFileSync(d+f,h[f]+'\\\\n// 可視化ツール（プラグイン agentorg の dashboard/src/）から npm run build:recorder で作ったもの。直接直さない。\\\\n'+fs.readFileSync(d+f,'utf8'))}\"",
+    "build:recorder": "vite build --mode recorder && vite build --mode filmdata && node -e \"const fs=require('fs'),d='../skills/agentorg/assets/kit/dot-github/scripts/';const h={'record.mjs':'// 部隊の様子を 1 こま録画する（すべての活動が終わったときに movie.yml が呼ぶ）。','film-data.mjs':'// 動画のもとになる録画のデータを作る（movie.yml が、部隊の活動が完全に終わったときに呼ぶ）。'};for(const f in h){fs.writeFileSync(d+f,h[f]+'\\\\n// 可視化ツール（プラグイン agentorg の dashboard/src/）から npm run build:recorder で作ったもの。直接直さない。\\\\n'+fs.readFileSync(d+f,'utf8'))}\"",
     "test": "node --test src/*.test.js",
     "build:film": "vite build --mode film"
   },

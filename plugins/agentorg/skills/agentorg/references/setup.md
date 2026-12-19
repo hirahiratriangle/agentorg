@@ -130,7 +130,7 @@ gh variable set AGENTS_ENABLED -R <repo> --body true && gh workflow run agents.y
 gh variable set AGENTS_ENABLED -R <repo> --body false
 ```
 
-終わったら、`records` ブランチの `wakes/<日付>.jsonl` の最後の行（`errors` が空か、`rounds`）と、`snapshots/` に録画が残ったかを見る。
+終わったら、`records` ブランチの `wakes/<日付>.jsonl` の最後の行（`errors` が空か、`rounds`）を見る。録画と動画は、すべての活動が終わったときに 1 回だけ作られる。
 会話の記録は `<repo>-records` に残る（`transcripts` が「非公開の置き場に残した」。トークンがなければ「残さない（非公開の置き場がない）」）。
 
 **止めるとき**は、`AGENTS_ENABLED` を false にしたうえで、順番待ち・動いている run も取り消す（順番待ちの run は

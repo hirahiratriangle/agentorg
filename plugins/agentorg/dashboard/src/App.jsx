@@ -128,19 +128,22 @@ export default function App({ film = null }) {
       setError(String(e.message || e))
     }
   }
-  const startReplay = async () => {
+  // いままで：GitHub の今の姿から流す。録画はすべての活動が終わったときに 1 回だけ作るので、途中の様子はこちらで見る
+  const openNow = async () => {
     try {
-      const ds = await listSnapshotDays()
-      setRecDays(ds)
-      if (ds.length) await openDay(ds[0])
-      else {
-        // 録画がまだないときは、今の姿から流す
-        setRecDay(null)
-        play(await loadRaw(MOVIE_DAYS))
-      }
+      setRecDay(null)
+      play(await loadRaw(MOVIE_DAYS))
     } catch (e) {
       setError(String(e.message || e))
     }
+  }
+  const startReplay = async () => {
+    try {
+      setRecDays(await listSnapshotDays())
+    } catch (e) {
+      setError(String(e.message || e))
+    }
+    await openNow()
   }
   const backToLive = () => {
     setPlaying(false)
@@ -216,7 +219,8 @@ export default function App({ film = null }) {
           {replay ? (
             <>
               {recDays.length > 0 && (
-                <select value={recDay ?? ''} onChange={(e) => openDay(e.target.value)} aria-label="録画の日">
+                <select value={recDay ?? ''} onChange={(e) => (e.target.value ? openDay(e.target.value) : openNow())} aria-label="録画の日">
+                  <option value="">いままで</option>
                   {recDays.map((d) => (
                     <option key={d} value={d}>
                       {d}

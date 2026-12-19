@@ -40,7 +40,7 @@ MECHANISM = (
     '.github/scripts/todo.py', '.github/scripts/test_todo.py',
     '.github/scripts/backlog.py', '.github/scripts/test_backlog.py', 'docs/backlog/TEMPLATE.md',
     '.github/scripts/record.mjs', '.github/scripts/screenshot.mjs',
-    '.github/scripts/film-data.mjs', '.github/scripts/movie.mjs', '.github/scripts/film/film.js',
+    '.github/scripts/finished.py', '.github/scripts/test_finished.py', '.github/scripts/film-data.mjs', '.github/scripts/movie.mjs', '.github/scripts/film/film.js',
     'docs/records/TEMPLATE.md',
 )
 WORKTREES_IGNORE = '.claude/worktrees/'

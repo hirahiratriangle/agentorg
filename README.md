@@ -10,7 +10,7 @@ Claude Code のプラグイン `agentorg` として、本体と可視化ツー�
 | フォルダ | 中身 |
 |---|---|
 | `plugins/agentorg/skills/` | **本体**（スキル `agentorg`）。アプリのリポジトリに入れる一式（憲法・10体の定義・違憲審査フック・起こす仕組み・記録の仕組み）と、入れる・版を上げる道具 |
-| `plugins/agentorg/dashboard/` | **可視化ツール**。部隊が動いているアプリのリポジトリを読み、エージェント群の動きを1枚の画面に出す（読むだけ）。部隊の起動ごとの録画を、後から再生できる。手順は [dashboard/README.md](plugins/agentorg/dashboard/README.md) |
+| `plugins/agentorg/dashboard/` | **可視化ツール**。部隊が動いているアプリのリポジトリを読み、エージェント群の動きを1枚の画面に出す（読むだけ）。途中の様子も、終わったあとの録画も再生できる。手順は [dashboard/README.md](plugins/agentorg/dashboard/README.md) |
 
 ## 試す
 
