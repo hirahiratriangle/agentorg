@@ -1,6 +1,7 @@
 // 画面を組み立てる（GitHub は読まない。ライブでも再生でも同じ）。
 // raw は github.js の fetchRaw か、録画（hirahira_room の works/agentorg/recorder.py）が残したもの。
 // asOf はその時刻。期間（days）は asOf から数える（再生では、録画した時刻から）。
+import { usageRows } from './usage.js'
 import { HUMAN, addresseesOf, consentOf, frontmatter, parseJsonl, speakerOf, wakesByRun } from './org.js'
 
 /** raw の形の版。github.js と recorder.py で同じにする。 */
@@ -112,6 +113,8 @@ export function build(raw, { days, asOf }) {
     runs: raw.runs?.workflow_runs || [],
     wakes: wakesByRun(wakes),
     guard: guard.filter((g) => Date.parse(g.time) >= sinceMs && Date.parse(g.time) <= asOfMs).sort((a, b) => Date.parse(b.time) - Date.parse(a.time)),
+    // 使った量（1.19.0 から。前の録画にはない）
+    usage: usageRows(raw.usage || [], sinceMs, asOfMs),
     events,
     consents,
     wants,

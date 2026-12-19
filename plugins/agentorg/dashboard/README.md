@@ -40,6 +40,12 @@ OUT_DIR=~/Repositories/hirahira_room/works/agentorg/static/agentorg/dashboard np
 ```
 
 
+## 画面
+
+- 会話（`#/`）：会話と、Issue・PR の一覧
+- 自己紹介（`#/agents`）：10体のカードと、宛先・起動・止められた操作
+- 活動（`#/activity`）：誰が、どのモデルで、どれだけ動いたか。アプリの records ブランチの `usage/`（1.18.0 から。時刻の入った 1.19.0 からの行）を `src/usage.js` で集計する
+
 ## 録画と再生
 
 録画もこのツールの一部。すべての活動が終わったときに 1 回だけ（10体の宣言がそろい、部隊の PR が開いていないとき）、アプリの `movie.yml` が、制作の動画といっしょに録画（`src/record.js` を 1 つにまとめた、

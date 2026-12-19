@@ -112,7 +112,7 @@ pbcopy < /dev/null
 
 ## 動作確認
 
-1. `python3 .claude/hooks/test_guard.py` → 「134件中 134件が想定どおり」、`python3 .github/scripts/test_records.py` も通る
+1. `python3 .claude/hooks/test_guard.py` → 「136件中 136件が想定どおり」、`python3 .github/scripts/test_records.py` も通る
    （**ターミナルで人間か、リポジトリの外のセッションが流す**。中の親セッションやエージェントからは、フックに止められて流せない）
 2. リポジトリの中で Claude Code を開き（`GH_TOKEN=$(security find-generic-password -s agentorg-agents -w) claude`）、
    「README_エージェント部隊.mdに1行足して」→ 第11条R1で止まる
@@ -151,3 +151,15 @@ gh variable set AGENTS_ENABLED -R <repo> --body false; for id in $(gh run list -
 ```bash
 cd "${CLAUDE_PLUGIN_ROOT}/dashboard" && npm install && APP_REPO=<repo> npm run dev
 ```
+
+## 活動の記録を、前の分から作る（1.19.0 より前から動かしているとき）
+
+会話の記録（`<リポジトリ名>-records` の `runs/`）が残っていれば、そこから `usage/` を作り直せる。人間が手で1回だけ流す。
+
+```bash
+gh repo clone <持ち主>/<アプリ>-records /tmp/private-records
+git clone --branch records https://github.com/<持ち主>/<アプリ>.git /tmp/records
+python3 .github/scripts/allocate.py rebuild --records /tmp/records --runs /tmp/private-records/runs
+```
+
+`/tmp/records` で `git diff` を見て、数だけが入っていることを確かめてから、コミットして push する。

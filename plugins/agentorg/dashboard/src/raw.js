@@ -38,7 +38,7 @@ async function recordTexts(get, dir, n) {
 export async function fetchRaw(get, days, now = new Date()) {
   const fetchedAt = now.toISOString()
   const since = new Date(Date.parse(fetchedAt) - days * 86400e3).toISOString()
-  const [constitution, kit, agentFiles, enabled, runs, wakes, guard, issues, comments, reviewComments, developPRs] = await Promise.all([
+  const [constitution, kit, agentFiles, enabled, runs, wakes, guard, usage, issues, comments, reviewComments, developPRs] = await Promise.all([
     get('/contents/CONSTITUTION.md', { raw: true, optional: true }),
     // 一式を入れたときの値（agentorg の install.py が残す）
     get('/contents/.claude/agentorg.json', { raw: true, optional: true }),
@@ -47,6 +47,7 @@ export async function fetchRaw(get, days, now = new Date()) {
     get('/actions/workflows/agents.yml/runs?per_page=60', { optional: true }),
     recordTexts(get, 'wakes', Math.max(2, days + 1)),
     recordTexts(get, 'guard', 10),
+    recordTexts(get, 'usage', days + 1),
     list(get, `/issues?state=all&sort=updated&direction=desc&since=${since}`),
     list(get, `/issues/comments?sort=created&direction=desc&since=${since}`),
     list(get, `/pulls/comments?sort=created&direction=desc&since=${since}`, 2),
@@ -65,7 +66,7 @@ export async function fetchRaw(get, days, now = new Date()) {
     }),
   )
   return {
-    version: RAW_VERSION, fetchedAt, since, constitution, kit, agentFiles, enabled, runs, wakes, guard,
+    version: RAW_VERSION, fetchedAt, since, constitution, kit, agentFiles, enabled, runs, wakes, guard, usage,
     issues, comments, reviewComments, developPRs, prs,
   }
 }

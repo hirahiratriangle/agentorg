@@ -1,7 +1,8 @@
 // エージェント部隊の可視化ツールの画面。
-// トップ（#/）は会話と Issue・PR、自己紹介（#/agents）は各エージェントのカードと部隊の動き。
+// トップ（#/）は会話と Issue・PR、自己紹介（#/agents）は各エージェントのカードと部隊の動き、活動（#/activity）は使ったモデルと量。
 // 画面の切り替えは # のあとで行う（サイトでも手元でも、置き場所の URL を変えずに済むため）。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Activity from './Activity.jsx'
 import Agents from './Agents.jsx'
 import Conversation from './Conversation.jsx'
 import { build } from './build.js'
@@ -18,7 +19,7 @@ const SPEEDS = { ゆっくり: 1000, ふつう: 400, はやい: 150 }
 const MOVIE_DAYS = 14
 
 
-const pageOf = () => (location.hash.startsWith('#/agents') ? 'agents' : 'talk')
+const pageOf = () => (location.hash.startsWith('#/agents') ? 'agents' : location.hash.startsWith('#/activity') ? 'activity' : 'talk')
 
 // film を渡すと「フィルム」（動画を作るとき。.github/scripts/movie.mjs が使う）になる：
 // 録画の再生の姿を、外から渡された番号のこまで描き、描き終えたら window.__filmReady に { at, stay }（見せるミリ秒。再生の「ふつう」）を置く。
@@ -199,6 +200,9 @@ export default function App({ film = null }) {
           <a href="#/agents" className={page === 'agents' ? 'on' : ''}>
             自己紹介
           </a>
+          <a href="#/activity" className={page === 'activity' ? 'on' : ''}>
+            活動
+          </a>
         </nav>
         {film ? (
           <div className="controls">
@@ -268,6 +272,8 @@ export default function App({ film = null }) {
       {error && <p className="error">{error}</p>}
       {page === 'agents' ? (
         <Agents data={data} colors={colors} names={names} activity={activity} unanswered={unanswered} guardBy={guardBy} days={days} onTalk={talkWith} />
+      ) : page === 'activity' ? (
+        <Activity data={data} colors={colors} names={names} />
       ) : (
         <Conversation data={data} colors={colors} names={names} unanswered={unanswered} thread={thread} setThread={setThread} agent={agent} setAgent={setAgent} replay={replay} />
       )}

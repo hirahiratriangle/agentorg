@@ -89,18 +89,33 @@ except ValueError:
 # 会話の記録から数える
 with tempfile.TemporaryDirectory() as t:
     u = {"input_tokens": 0, "output_tokens": 1000, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
-    row = lambda i, out, **k: json.dumps({"type": "assistant", "attributionAgent": "a", "effort": "high",  # noqa: E731
+    row = lambda i, out, sec=0, **k: json.dumps({"type": "assistant", "attributionAgent": "a", "effort": "high",  # noqa: E731
+                                        "timestamp": f"2026-12-18T16:00:{sec:02d}.000Z",
                                         "message": dict({"id": i, "model": "claude-sonnet-5-5", "usage": dict(u, output_tokens=out)}, **k)})
     os.makedirs(os.path.join(t, "x", "subagents"))
     with open(os.path.join(t, "x", "subagents", "agent-1.jsonl"), "w", encoding="utf-8") as f:
-        f.write("\n".join([row("m1", 10), row("m1", 1000), row("m2", 4000), row("m3", 9, model="<synthetic>"), "壊れた行"]))
+        use = lambda i, cmd: {"type": "tool_use", "id": i, "name": "Bash", "input": {"command": cmd}}  # noqa: E731
+        f.write("\n".join([row("m1", 10, content=[use("t1", "gh issue view 1")]), row("m1", 1000, content=[use("t1", "gh issue view 1")]),
+                           row("m2", 4000, 30, content=[use("t2", "gh pr comment 3 --body x"), use("t3", "ls")]), row("m3", 9, model="<synthetic>"), "壊れた行"]))
     with open(os.path.join(t, "x", "parent.jsonl"), "w", encoding="utf-8") as f:
         f.write(row("p", 99999))
-    got = al.collect(t)
+    got, first = al.collect(t)
+    v = got[("a", "sonnet", "high")]
+    case("時間・道具・書き込みを数える", (v["minutes"], v["tools"], v["writes"]), (0.5, 3, 1))
     case("同じ応答は 1 回、親は数えない", {k: (v["runs"], v["output"], round(v["points"], 6)) for k, v in got.items()},
          {("a", "sonnet", "high"): (1, 5000, 1.0)})
     al.record(t, t, "1", al.datetime.now(al.timezone.utc))
     case("残した量を読み戻せる", al.usage_of(al.usage_dir(t)), {("a", "sonnet", "high"): (1, 1.0)})
+    case("日本時間の日付のファイルに残す", os.listdir(os.path.join(t, "usage")), ["2026-12-19.jsonl"])
+    case("活動の表に出る", "| a | sonnet・high | 1 | 0 | 3 | 1 | 5,000 | 1 | 100% |" in al.report(al.usage_dir(t)), True)
+    with open(os.path.join(t, "usage", "2026-12-19.jsonl"), "a", encoding="utf-8") as f:
+        f.write('{"run_id": "9", "agent": "a", "model": "opus", "effort": "max", "runs": 1, "output": 1, "points": 7}\n')
+    os.makedirs(os.path.join(t, "runs"))
+    os.rename(os.path.join(t, "x"), os.path.join(t, "runs", "1"))
+    al.rebuild(t, os.path.join(t, "runs"))
+    al.rebuild(t, os.path.join(t, "runs"))
+    case("作り直しても重ならず、会話の記録がない起動は残る", al.usage_of(al.usage_dir(t)),
+         {("a", "sonnet", "high"): (1, 1.0), ("a", "opus", "max"): (1, 7.0)})
 case("壊れた行は飛ばす", al.usage_of(['{"agent": "a"}\nx']), {})
 case("長い入力の Haiku は重い", round(al.points("claude-haiku-5-5", {"input_tokens": 200000}) / al.points("claude-haiku-5-5", {"input_tokens": 50000})), 20)
 

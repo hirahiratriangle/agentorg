@@ -2,11 +2,18 @@
 """10体それぞれを、どのモデル・どの考える深さで起こすかを、数値最適化で決める（憲法第6条16）
 
   allocate.py show                              割り当てと、使った量の表を出す（エージェントも動かしてよい。読むだけ）
+  allocate.py report [--days N]                 誰が、どのモデルで、どれだけ活動したかの表を出す（同じく、読むだけ）
   allocate.py check                             docs/backlog/models.md の書き方を確かめる（test.yml が流す）
   allocate.py record --records DIR --transcripts DIR --run-id ID
                                                 この起動で使った量を usage/〈日本時間の日付〉.jsonl に残す（agents.yml）
   allocate.py apply --records DIR --models FILE --agents DIR
                                                 割り当てを計算し、作業場所の定義の model・effort を書き換える（agents.yml）
+  allocate.py rebuild --records DIR --runs DIR  残してある会話の記録（非公開の置き場の runs/）から、usage/ を作り直す（人間が手で動かす）
+
+usage/ の 1 行は、1 回の起動の、エージェント・モデル・深さごとの合計：
+  runs 起きた回数（往復ごとに 1 回）・minutes 動いた時間（分）・tools 道具を使った回数・
+  writes GitHub への書き込み（gh で Issue・PR を作る、コメントする、レビューする、マージするなどのコマンドの数）・
+  output 書いたトークン・points 使った量（点）
 
 受け持ちを分ける。LLM は使わない。
 - 何が大事か（重み）：部隊が相談して docs/backlog/models.md に書く
@@ -51,6 +58,17 @@ def family(model):
     return next((m for m in PRICE if m in (model or "")), None)
 
 
+# GitHub に書き込むコマンド（読むだけの view・list・checks などは数えない）
+WRITES = re.compile(r"\bgh\s+(issue|pr)\s+(create|comment|review|merge|close|reopen|edit|ready)\b")
+
+
+def when(text):
+    try:
+        return datetime.fromisoformat((text or "").replace("Z", "+00:00"))
+    except (ValueError, AttributeError):
+        return None
+
+
 def points(model, usage):
     """1 回の応答の費用（点）"""
     f = family(model)
@@ -63,44 +81,131 @@ def points(model, usage):
 
 # ---- 使った量 ----
 
+COUNTS = ("runs", "minutes", "tools", "writes", "output", "points")
+
+
 def collect(transcripts):
-    """エージェントの会話の記録から、{(名前, モデル, 深さ): {runs, output, points}}。中身の文は読まない。"""
-    out = {}
+    """エージェントの会話の記録から、({(名前, モデル, 深さ): {COUNTS}}, 始まりの時刻)。数だけを数え、中身の文は残さない。"""
+    out, first = {}, None
     for root, _, files in os.walk(transcripts):
         for fn in files:
             if not re.fullmatch(r"agent-.*\.jsonl", fn):
                 continue
-            seen, key = {}, None
+            seen, key, times, tools, writes = {}, None, [], set(), set()
             for line in open(os.path.join(root, fn), encoding="utf-8", errors="replace"):
                 try:
                     d = json.loads(line)
                 except json.JSONDecodeError:
                     continue
-                m = d.get("message") if isinstance(d, dict) else None
+                if not isinstance(d, dict):
+                    continue
+                t = when(d.get("timestamp"))
+                if t:
+                    times.append(t)
+                m = d.get("message")
                 if not isinstance(m, dict) or d.get("type") != "assistant" or not m.get("usage") or not family(m.get("model")):
                     continue
                 # 同じ応答が何行かに分かれるので、最後のものだけを数える
                 seen[m.get("id")] = (m["model"], m["usage"])
                 key = (d.get("attributionAgent"), family(m["model"]), d.get("effort"))
-            if key and all(key):
-                r = out.setdefault(key, {"runs": 0, "output": 0, "points": 0.0})
-                r["runs"] += 1
-                r["output"] += sum(u.get("output_tokens") or 0 for _, u in seen.values())
-                r["points"] += sum(points(m, u) for m, u in seen.values())
+                for c in m.get("content") if isinstance(m.get("content"), list) else []:
+                    if isinstance(c, dict) and c.get("type") == "tool_use":
+                        tools.add(c.get("id"))
+                        if c.get("name") == "Bash" and WRITES.search(str((c.get("input") or {}).get("command", ""))):
+                            writes.add(c.get("id"))
+            if not key or not all(key):
+                continue
+            r = out.setdefault(key, dict.fromkeys(COUNTS, 0))
+            r["runs"] += 1
+            r["minutes"] += (max(times) - min(times)).total_seconds() / 60 if times else 0
+            r["tools"] += len(tools)
+            r["writes"] += len(writes)
+            r["output"] += sum(u.get("output_tokens") or 0 for _, u in seen.values())
+            r["points"] += sum(points(m, u) for m, u in seen.values())
+            first = min([first, *times]) if first else min(times, default=None)
+    return out, first
+
+
+def lines_of(rows, run_id, start):
+    """usage/ に書く行"""
+    out = []
+    for (agent, model, effort), r in sorted(rows.items()):
+        d = {"run_id": str(run_id), "time": start.astimezone(JST).isoformat(timespec="seconds"),
+             "agent": agent, "model": model, "effort": effort}
+        d.update({k: round(r[k], 2 if k == "points" else 1) if k in ("points", "minutes") else r[k] for k in COUNTS})
+        out.append(json.dumps(d, ensure_ascii=False) + "\n")
     return out
 
 
-def record(records, transcripts, run_id, now):
-    rows = collect(transcripts)
-    if not rows:
-        return 0
+def day_file(records, start):
     d = os.path.join(records, "usage")
     os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, now.astimezone(JST).strftime("%Y-%m-%d") + ".jsonl"), "a", encoding="utf-8") as f:
-        for (agent, model, effort), r in sorted(rows.items()):
-            f.write(json.dumps({"run_id": run_id, "agent": agent, "model": model, "effort": effort, "runs": r["runs"],
-                                "output": r["output"], "points": round(r["points"], 2)}, ensure_ascii=False) + "\n")
+    return os.path.join(d, start.astimezone(JST).strftime("%Y-%m-%d") + ".jsonl")
+
+
+def record(records, transcripts, run_id, now):
+    rows, first = collect(transcripts)
+    if not rows:
+        return 0
+    start = first or now
+    with open(day_file(records, start), "a", encoding="utf-8") as f:
+        f.writelines(lines_of(rows, run_id, start))
     return sum(r["points"] for r in rows.values())
+
+
+def rebuild(records, runs):
+    """会話の記録がある起動の行を、作り直して入れ替える。会話の記録がない起動の行は、そのまま残す。"""
+    fresh = {}
+    for run_id in sorted(os.listdir(runs)):
+        rows, first = collect(os.path.join(runs, run_id))
+        if rows and first:
+            fresh[run_id] = (first, lines_of(rows, run_id, first))
+    d = os.path.join(records, "usage")
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        path = os.path.join(d, f)
+        kept = []
+        for line in open(path, encoding="utf-8"):
+            try:
+                if str(json.loads(line).get("run_id")) in fresh:
+                    continue
+            except (ValueError, AttributeError):
+                pass
+            kept.append(line)
+        with open(path, "w", encoding="utf-8") as out:
+            out.writelines(kept)
+    for start, lines in sorted(fresh.values(), key=lambda x: x[0]):
+        with open(day_file(records, start), "a", encoding="utf-8") as out:
+            out.writelines(lines)
+    for f in os.listdir(d) if os.path.isdir(d) else []:
+        if not os.path.getsize(os.path.join(d, f)):
+            os.remove(os.path.join(d, f))
+    return len(fresh)
+
+
+def report(texts):
+    """活動の表（モデル・深さごと、エージェント × モデル・深さごと）"""
+    rows = []
+    for text in texts:
+        for line in text.splitlines():
+            try:
+                d = json.loads(line)
+                rows.append(((d["agent"], f"{d['model']}・{d['effort']}"), [float(d.get(k) or 0) for k in COUNTS]))
+            except (ValueError, KeyError, TypeError):
+                continue
+    if not rows:
+        return "使った量の記録はまだない"
+    total = sum(v[-1] for _, v in rows) or 1
+
+    def table(head, keys_of):
+        sums = {}
+        for k, v in rows:
+            key = keys_of(k)
+            sums[key] = [a + b for a, b in zip(sums.get(key, [0] * len(COUNTS)), v)]
+        out = ["| " + " | ".join([*head, "回", "分", "道具", "書き込み", "書いたトークン", "点", "割合"]) + " |", "|---" * (len(head) + 7) + "|"]
+        for key, v in sorted(sums.items(), key=lambda x: (x[0][:-1], -x[1][-1])):
+            out.append("| " + " | ".join([*key, *(f"{x:,.0f}" for x in v), f"{v[-1] / total:.0%}"]) + " |")
+        return "\n".join(out)
+    return table(["モデル・深さ"], lambda k: (k[1],)) + "\n\n" + table(["エージェント", "モデル・深さ"], lambda k: k)
 
 
 def usage_of(texts):
@@ -238,20 +343,21 @@ def usage_dir(records):
     return [read(os.path.join(d, f)) for f in sorted(os.listdir(d))[-DAYS:]] if os.path.isdir(d) else []
 
 
-def usage_git():
+def usage_git(days=DAYS):
     """records ブランチの使った量（手元に取ってある分）"""
     def git(*a):
         r = subprocess.run(["git", *a], capture_output=True, text=True)
         return r.stdout if r.returncode == 0 else ""
-    files = sorted(git("ls-tree", "--name-only", "origin/records", "usage/").split())[-DAYS:]
+    files = sorted(git("ls-tree", "--name-only", "origin/records", "usage/").split())[-days:]
     return [git("show", f"origin/records:{f}") for f in files]
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["show", "check", "record", "apply"])
-    for x in ("--records", "--transcripts", "--run-id", "--models", "--agents"):
+    ap.add_argument("what", choices=["show", "report", "check", "record", "apply", "rebuild"])
+    for x in ("--records", "--transcripts", "--run-id", "--models", "--agents", "--runs"):
         ap.add_argument(x, default="")
+    ap.add_argument("--days", type=int, default=DAYS)
     a = ap.parse_args()
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     agents = a.agents or os.path.join(root, ".claude", "agents")
@@ -260,6 +366,12 @@ def main():
     if a.what == "record":
         total = record(a.records, a.transcripts, a.run_id, datetime.now(timezone.utc))
         print(f"使った量：{total:.0f} 点")
+        return 0
+    if a.what == "rebuild":
+        print(f"作り直した起動：{rebuild(a.records, a.runs)}")
+        return 0
+    if a.what == "report":
+        print(report(usage_dir(a.records) if a.records else usage_git(max(1, a.days))))
         return 0
     names = names_in(agents)
     if a.what == "check":
