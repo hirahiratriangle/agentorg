@@ -36,5 +36,9 @@ python3 .github/scripts/test_todo.py 2>&1 | tail -1
 python3 .github/scripts/test_backlog.py 2>&1 | tail -1
 python3 .github/scripts/test_finished.py 2>&1 | tail -1
 python3 .github/scripts/backlog.py
+python3 .github/scripts/test_allocate.py 2>&1 | tail -1
+python3 .github/scripts/allocate.py check
+python3 .github/scripts/allocate.py apply --records "$T" --models docs/backlog/TEMPLATE-models.md --agents .claude/agents >/dev/null || { echo "NG：割り当てを定義に書けない"; exit 1; }
+python3 .github/scripts/allocate.py apply --records "$T" --agents .claude/agents
 python3 "$HERE/install.py" --upgrade "$T/app" | grep -v 'agentorg.json' || true
 echo "OK：一式は入り、確かめが通った"

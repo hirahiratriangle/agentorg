@@ -39,6 +39,7 @@ MECHANISM = (
     '.github/scripts/records.py', '.github/scripts/moved.py', '.github/scripts/test_records.py',
     '.github/scripts/todo.py', '.github/scripts/test_todo.py',
     '.github/scripts/backlog.py', '.github/scripts/test_backlog.py', 'docs/backlog/TEMPLATE.md',
+    '.github/scripts/allocate.py', '.github/scripts/test_allocate.py', 'docs/backlog/TEMPLATE-models.md',
     '.github/scripts/record.mjs', '.github/scripts/screenshot.mjs',
     '.github/scripts/finished.py', '.github/scripts/test_finished.py', '.github/scripts/film-data.mjs', '.github/scripts/movie.mjs', '.github/scripts/film/film.js',
     'docs/records/TEMPLATE.md',
