@@ -4,23 +4,6 @@ import { createHash } from "node:crypto";
 import { existsSync, statSync, readdirSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { gzipSync } from "node:zlib";
-const SNAPSHOTS = "snapshots";
-function digestBody(raw) {
-  const { fetchedAt, since, ...rest } = raw;
-  return JSON.stringify(rest);
-}
-function jstDay(iso) {
-  return new Date(Date.parse(iso) + 9 * 36e5).toISOString().slice(0, 10);
-}
-function snapshotPath(iso, digest) {
-  const stamp = iso.replace(/\.\d+Z$/, "Z").replace(/:/g, "-");
-  return `${SNAPSHOTS}/${jstDay(iso)}/${stamp}-${digest.slice(0, 12)}.json.gz`;
-}
-function parseSnapshotName(name) {
-  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z-([0-9a-f]{12})\.json\.gz$/.exec(name);
-  if (!m) return { at: null };
-  return { at: `${m[1]}T${m[2]}:${m[3]}:${m[4]}Z`, digest: m[5] };
-}
 const RAW_VERSION = 1;
 async function list(get, path, pages = 5) {
   const out = [];
@@ -56,7 +39,8 @@ async function fetchRaw(get, days, now = /* @__PURE__ */ new Date()) {
     get("/actions/workflows/agents.yml/runs?per_page=60", { optional: true }),
     recordTexts(get, "wakes", Math.max(2, days + 1)),
     recordTexts(get, "guard", 10),
-    recordTexts(get, "usage", days + 1),
+    // 制作ごとに見るので、期間によらずに読む（1 ファイルが 1 日分）
+    recordTexts(get, "usage", 60),
     list(get, `/issues?state=all&sort=updated&direction=desc&since=${since}`),
     list(get, `/issues/comments?sort=created&direction=desc&since=${since}`),
     list(get, `/pulls/comments?sort=created&direction=desc&since=${since}`, 2),
@@ -122,6 +106,23 @@ function makeGet(repo, token, records = null) {
     }
     return raw ? r.text() : r.json();
   };
+}
+const SNAPSHOTS = "snapshots";
+function digestBody(raw) {
+  const { fetchedAt, since, ...rest } = raw;
+  return JSON.stringify(rest);
+}
+function jstDay(iso) {
+  return new Date(Date.parse(iso) + 9 * 36e5).toISOString().slice(0, 10);
+}
+function snapshotPath(iso, digest) {
+  const stamp = iso.replace(/\.\d+Z$/, "Z").replace(/:/g, "-");
+  return `${SNAPSHOTS}/${jstDay(iso)}/${stamp}-${digest.slice(0, 12)}.json.gz`;
+}
+function parseSnapshotName(name) {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z-([0-9a-f]{12})\.json\.gz$/.exec(name);
+  if (!m) return { at: null };
+  return { at: `${m[1]}T${m[2]}:${m[3]}:${m[4]}Z`, digest: m[5] };
 }
 const DAYS = 14;
 function lastDigest(records) {

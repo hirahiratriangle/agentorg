@@ -23,6 +23,35 @@ import todo  # noqa: E402
 TAG = "movie-issue-{}"
 
 
+def goals(names, items):
+    """制作（人間の作りたいもの）の始まりと終わり。[{number, title, start, end}]（古い順。続いていれば end は None）
+    終わりは、全員の「作業を終えた」のあとに chousei がそろったことを書いた時。受け入れずに閉じたものは、閉じた時"""
+    out = []
+    for it in items:
+        if it["pr"] or todo.author_of(it["title"]) is not None:
+            continue
+        end = None
+        if it["state"] == "closed":
+            said = [(t, b or "") for t, b in it["said"] if t]
+            done = {}
+            for t, b in said:
+                m = todo.DONE.match(b)
+                if m:
+                    done[m.group(1)] = max(t, done.get(m.group(1), t))
+            if not it["closed_by_human"]:
+                end = it.get("closed")
+            elif all(n in done for n in names):
+                last = max(done[n] for n in names)
+                end = min((t for t, b in said if t > last and todo.author_of(b) == "chousei"), default=None)
+        out.append({"number": it["number"], "title": it["title"], "start": it["created"], "end": end})
+    return sorted(out, key=lambda g: g["start"])
+
+
+def goal_at(gs, t):
+    """その時刻に続いていた制作。いくつか重なっていれば、あとから始まったもの。なければ None（制作の外）"""
+    return next((g for g in reversed(gs) if g["start"] <= t and (g["end"] is None or t <= g["end"])), None)
+
+
 def finished(names, items):
     """(終わった作りたいものの番号, 理由の行)"""
     out, why = [], []

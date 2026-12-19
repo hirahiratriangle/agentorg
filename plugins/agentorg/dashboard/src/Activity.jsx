@@ -1,11 +1,11 @@
-// 活動：誰が、どのモデルで、どれだけ動いたか（records の usage/）。
+// 活動：制作（作りたいもの）ごとに、誰が、どのモデルで、どれだけ動いたか（records の usage/）。
+// 上の表で制作を選ぶと、下のエージェントとモデルの表がその制作のものになる。はじめは、いちばん新しい制作。
 import { useState } from 'react'
-import { Who } from './parts.jsx'
-import { MODELS, byDay, sumBy } from './usage.js'
+import { Who, fmt } from './parts.jsx'
+import { MODELS, byGoal, sumBy } from './usage.js'
 
 const NAME = { haiku: 'Haiku', sonnet: 'Sonnet', opus: 'Opus' }
 const num = (x) => (x > 0 && x < 1 ? '1 未満' : Math.round(x).toLocaleString('ja-JP'))
-const md = (day) => `${Number(day.slice(5, 7))}/${Number(day.slice(8))}`
 const POINT = '1 点は、Sonnet・medium で 1 体が 1 回動いたときの平均'
 
 function Legend() {
@@ -21,14 +21,13 @@ function Legend() {
   )
 }
 
-/** 積み重ねの帯。vertical なら縦。長さは max に対する割合。 */
-function Stack({ row, max, vertical, label }) {
+/** 積み重ねの帯。長さは max に対する割合。 */
+function Stack({ row, max, label }) {
   const parts = MODELS.filter((m) => row.by[m] > 0)
-  const side = vertical ? 'height' : 'width'
   const text = `${label}　${num(row.points)} 点${parts.map((m) => `\n${NAME[m]}　${num(row.by[m])} 点`).join('')}`
   return (
-    <div className={`stack ${vertical ? 'v' : 'h'}`} tabIndex={0} role="img" aria-label={text.replaceAll('\n', '、')} data-tip={text}>
-      <div className="stack-bar" style={{ [side]: `${max ? (row.points / max) * 100 : 0}%` }}>
+    <div className="stack" tabIndex={0} role="img" aria-label={text.replaceAll('\n', '、')} data-tip={text}>
+      <div className="stack-bar" style={{ width: `${max ? (row.points / max) * 100 : 0}%` }}>
         {parts.map((m) => (
           <span key={m} style={{ background: `var(--m-${m})`, flexGrow: (row.by[m] / row.points) * 100 }} />
         ))}
@@ -62,32 +61,56 @@ const Heads = () => (
 
 export default function Activity({ data, colors, names }) {
   const [open, setOpen] = useState(null)
-  const rows = data.usage
-  if (!rows.length) return <section className="muted">記録はありません。</section>
-  const days = byDay(rows)
-  const dayMax = Math.max(...days.map((d) => d.points))
-  const total = rows.reduce((s, r) => s + r.points, 0)
+  const [picked, setPicked] = useState(null)
+  if (!data.usage.length) return <section className="muted">記録はありません。</section>
+  const goals = byGoal(data.usage)
+  const goal = goals.find((g) => g.key === picked) || goals[0]
+  const goalMax = Math.max(...goals.map((g) => g.points))
+  const rows = data.usage.filter((r) => r.goal === goal.key)
+  const total = goal.points
   const most = (a, b) => b.points - a.points
   const agents = sumBy(rows, (r) => r.agent).sort(most)
   const agentMax = agents[0].points
   const combo = (r) => `${NAME[r.model]}・${r.effort}`
   const combos = sumBy(rows, combo).sort(most)
+  const nameOf = (g) => (g.key ? `#${g.key} ${g.title}` : '制作の外')
   return (
     <>
-      <section>
+      <section className="scroll">
         <h2 className="with-legend">
-          <span title={POINT}>日ごとの量（点）</span>
+          <span>制作</span>
           <Legend />
         </h2>
-        <div className="days">
-          {days.map((d) => (
-            <div key={d.key} className="day">
-              <span className="small">{d.points ? num(d.points) : ''}</span>
-              <Stack row={d} max={dayMax} vertical label={md(d.key)} />
-              <span className="small muted">{md(d.key)}</span>
-            </div>
-          ))}
-        </div>
+        <table>
+          <thead>
+            <tr>
+              <th></th>
+              <th></th>
+              <th className="wide"></th>
+              <th className="n">起動</th>
+              <Heads />
+            </tr>
+          </thead>
+          <tbody>
+            {goals.map((g) => (
+              <tr key={g.key} className={g === goal ? 'picked' : ''}>
+                <th className="goal-name">
+                  <button className="plain" aria-pressed={g === goal} onClick={() => setPicked(g.key)}>
+                    {nameOf(g)}
+                  </button>
+                </th>
+                <td className="small muted nowrap">
+                  {fmt(g.from)} 〜 {fmt(g.to)}
+                </td>
+                <td>
+                  <Stack row={g} max={goalMax} label={nameOf(g)} />
+                </td>
+                <td className="n">{g.wakes}</td>
+                <Cells x={g} />
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
       <div className="cols activity">
         <section className="scroll">

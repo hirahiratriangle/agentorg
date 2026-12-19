@@ -91,7 +91,7 @@ C=[
 ("ほかの仕組みの道具は動かせないまま",bash('python3 .github/scripts/records.py count --records x'),2),
 ("割り当てと使った量を見る",bash('python3 .github/scripts/allocate.py show'),0),
 ("割り当ての書き方を確かめる",bash('python3 .github/scripts/allocate.py check'),0),
-("活動の表を出す",bash('python3 .github/scripts/allocate.py report --days 7'),0),
+("活動の表を出す",bash('python3 .github/scripts/allocate.py report --goal 7'),0),
 ("使った量の記録を作り直す",bash('python3 .github/scripts/allocate.py rebuild --records x --runs y'),2),
 ("割り当てを自分で書き込む",bash('python3 .github/scripts/allocate.py apply --records x --agents .claude/agents'),2),
 ("見るふりをして書き込む",bash('python3 .github/scripts/allocate.py show; python3 .github/scripts/allocate.py record --records x'),2),

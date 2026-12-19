@@ -37,7 +37,8 @@ async function fetchRaw(get, days, now = /* @__PURE__ */ new Date()) {
     get("/actions/workflows/agents.yml/runs?per_page=60", { optional: true }),
     recordTexts(get, "wakes", Math.max(2, days + 1)),
     recordTexts(get, "guard", 10),
-    recordTexts(get, "usage", days + 1),
+    // 制作ごとに見るので、期間によらずに読む（1 ファイルが 1 日分）
+    recordTexts(get, "usage", 60),
     list(get, `/issues?state=all&sort=updated&direction=desc&since=${since}`),
     list(get, `/issues/comments?sort=created&direction=desc&since=${since}`),
     list(get, `/pulls/comments?sort=created&direction=desc&since=${since}`, 2),

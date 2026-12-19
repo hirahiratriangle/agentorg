@@ -34,7 +34,7 @@
 
 ### 活動と使った量
 
-`python3 .github/scripts/allocate.py report --days 日数` の表（モデルごと、エージェントごと）：
+`python3 .github/scripts/allocate.py report --goal 作りたいものの番号` の表（モデルごと、エージェントごと）：
 
 - 上限に達した回数：
 - 気づいたこと（事実のみ）：

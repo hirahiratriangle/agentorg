@@ -1,25 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { byDay, sumBy, usageRows } from './usage.js'
+import { byGoal, sumBy, usageRows } from './usage.js'
 
-const row = (time, agent, model, points, extra = {}) =>
-  JSON.stringify({ run_id: '1', time, agent, model, effort: 'high', runs: 1, minutes: 2, tools: 3, writes: 1, output: 10, points, ...extra })
+const row = (time, goal, agent, model, points, run_id = time) =>
+  JSON.stringify({ run_id, time, goal, goal_title: goal && `作る${goal}`, agent, model, effort: 'high', runs: 1, minutes: 2, tools: 3, writes: 1, output: 10, points })
 const text = [
-  row('2026-12-18T23:30:00+09:00', 'jissou', 'opus', 20),
-  row('2026-12-19T00:10:00+09:00', 'jissou', 'sonnet', 2),
-  row('2026-12-21T09:00:00+09:00', 'youken', 'sonnet', 3),
-  row('2026-12-01T09:00:00+09:00', 'youken', 'sonnet', 99),
+  row('2026-12-18T23:30:00+09:00', 1, 'jissou', 'opus', 20, 'a'),
+  row('2026-12-18T23:30:00+09:00', 1, 'youken', 'sonnet', 5, 'a'),
+  row('2026-12-19T00:10:00+09:00', 1, 'jissou', 'sonnet', 2),
+  row('2026-12-20T09:00:00+09:00', null, 'youken', 'sonnet', 3),
+  row('2026-12-21T09:00:00+09:00', 24, 'youken', 'sonnet', 4),
+  row('2026-12-23T09:00:00+09:00', 24, 'youken', 'sonnet', 99),
   JSON.stringify({ agent: 'youken', model: 'sonnet', points: 99 }),
 ].join('\n')
-const rows = usageRows([text], Date.parse('2026-12-10T00:00:00Z'), Date.parse('2026-12-21T12:00:00Z'))
+const rows = usageRows([text], Date.parse('2026-12-21T12:00:00Z'))
 
-test('期間の外と、時刻のない行は数えない', () => {
-  assert.deepEqual(rows.map((r) => r.points), [20, 2, 3])
+test('その時刻より後と、時刻のない行は数えない', () => {
+  assert.deepEqual(rows.map((r) => r.points), [20, 5, 2, 3, 4])
 })
 
-test('日本時間の日ごとに分け、動かなかった日も並べる', () => {
-  assert.deepEqual(byDay(rows).map((d) => [d.key, d.points]), [['2026-12-18', 20], ['2026-12-19', 2], ['2026-12-20', 0], ['2026-12-21', 3]])
-  assert.deepEqual(byDay([]), [])
+test('制作ごとに分け、新しい順に並べ、制作の外は最後に置く', () => {
+  assert.deepEqual(byGoal(rows).map((g) => [g.key, g.title, g.points, g.wakes]), [[24, '作る24', 4, 1], [1, '作る1', 27, 2], [0, '', 3, 1]])
+  assert.equal(byGoal(rows)[1].to, '2026-12-19T00:10:00+09:00')
+  assert.deepEqual(byGoal([]), [])
 })
 
 test('エージェントごとに合計し、モデルごとの点を持つ', () => {

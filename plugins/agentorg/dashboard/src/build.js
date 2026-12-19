@@ -114,7 +114,7 @@ export function build(raw, { days, asOf }) {
     wakes: wakesByRun(wakes),
     guard: guard.filter((g) => Date.parse(g.time) >= sinceMs && Date.parse(g.time) <= asOfMs).sort((a, b) => Date.parse(b.time) - Date.parse(a.time)),
     // 使った量（1.19.0 から。前の録画にはない）
-    usage: usageRows(raw.usage || [], sinceMs, asOfMs),
+    usage: usageRows(raw.usage || [], asOfMs),
     events,
     consents,
     wants,

@@ -214,12 +214,15 @@ export default function App({ film = null }) {
             起こす仕組み：{data.enabled === 'true' ? 'オン' : data.enabled === 'false' ? 'オフ' : '読めない'}
           </span>
           {running.length > 0 && <span className="pill live">起動中 {running.length}</span>}
+          {/* 活動は制作ごとに見るので、期間を選ばない */}
+          {page !== 'activity' && (
           <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="期間">
             <option value={1}>1日</option>
             <option value={3}>3日</option>
             <option value={7}>7日</option>
             <option value={14}>14日</option>
           </select>
+          )}
           {replay ? (
             <>
               {recDays.length > 0 && (

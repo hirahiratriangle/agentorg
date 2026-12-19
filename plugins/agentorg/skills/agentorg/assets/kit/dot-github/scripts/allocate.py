@@ -2,15 +2,17 @@
 """10体それぞれを、どのモデル・どの考える深さで起こすかを、数値最適化で決める（憲法第6条16）
 
   allocate.py show                              割り当てと、使った量の表を出す（エージェントも動かしてよい。読むだけ）
-  allocate.py report [--days N]                 誰が、どのモデルで、どれだけ活動したかの表を出す（同じく、読むだけ）
+  allocate.py report [--goal 番号]              制作ごとに、誰が、どのモデルで、どれだけ活動したかの表を出す（同じく、読むだけ）
   allocate.py check                             docs/backlog/models.md の書き方を確かめる（test.yml が流す）
-  allocate.py record --records DIR --transcripts DIR --run-id ID
+  allocate.py record --records DIR --transcripts DIR --run-id ID --repo OWNER/NAME
                                                 この起動で使った量を usage/〈日本時間の日付〉.jsonl に残す（agents.yml）
   allocate.py apply --records DIR --models FILE --agents DIR
                                                 割り当てを計算し、作業場所の定義の model・effort を書き換える（agents.yml）
-  allocate.py rebuild --records DIR --runs DIR  残してある会話の記録（非公開の置き場の runs/）から、usage/ を作り直す（人間が手で動かす）
+  allocate.py rebuild --records DIR --runs DIR --repo OWNER/NAME
+                                                残してある会話の記録（非公開の置き場の runs/）から、usage/ を作り直す（人間が手で動かす）
 
 usage/ の 1 行は、1 回の起動の、エージェント・モデル・深さごとの合計：
+  goal・goal_title その起動のときに続いていた制作（人間の作りたいものの Issue）の番号と題。制作の外なら null・
   runs 起きた回数（往復ごとに 1 回）・minutes 動いた時間（分）・tools 道具を使った回数・
   writes GitHub への書き込み（gh で Issue・PR を作る、コメントする、レビューする、マージするなどのコマンドの数）・
   output 書いたトークン・points 使った量（点）
@@ -32,6 +34,10 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import finished  # noqa: E402
+import todo  # noqa: E402
+
 JST = timezone(timedelta(hours=9))
 # 100万トークンあたりの価格（ドル）：入力・出力・キャッシュの読み・キャッシュの書き（5分）。2026-12 の公開価格
 PRICE = {"haiku": (0.10, 0.50, 0.01, 0.125), "sonnet": (2, 10, 0.10, 2.5), "opus": (4, 20, 0.20, 5)}
@@ -47,7 +53,7 @@ PRIOR_MODEL = {"haiku": 0.15, "sonnet": 1.0, "opus": 2.0}
 PRIOR_EFFORT = {"low": 0.5, "medium": 1.0, "high": 2.6, "xhigh": 6.0, "max": 11.5}
 PRIOR_RUNS = 3  # 見積もりを何回分の記録とみなすか
 BUDGET = 40.0
-DAYS = 14
+DAYS = 14  # 見込みに使う記録の日数
 
 
 def name_of(combo):
@@ -126,11 +132,22 @@ def collect(transcripts):
     return out, first
 
 
-def lines_of(rows, run_id, start):
+def goals_of(repo, names):
+    """制作の一覧。読めなければ空（数は残し、どの制作かだけが分からなくなる）"""
+    try:
+        return finished.goals(names, todo.fetch(repo, datetime.now(timezone.utc))) if repo else []
+    except Exception as e:
+        print(f"::warning::制作の一覧を読めなかった：{str(e)[:200]}", file=sys.stderr)
+        return []
+
+
+def lines_of(rows, run_id, start, goals=()):
     """usage/ に書く行"""
     out = []
+    g = finished.goal_at(list(goals), start)
     for (agent, model, effort), r in sorted(rows.items()):
         d = {"run_id": str(run_id), "time": start.astimezone(JST).isoformat(timespec="seconds"),
+             "goal": g and g["number"], "goal_title": g and g["title"],
              "agent": agent, "model": model, "effort": effort}
         d.update({k: round(r[k], 2 if k == "points" else 1) if k in ("points", "minutes") else r[k] for k in COUNTS})
         out.append(json.dumps(d, ensure_ascii=False) + "\n")
@@ -143,23 +160,24 @@ def day_file(records, start):
     return os.path.join(d, start.astimezone(JST).strftime("%Y-%m-%d") + ".jsonl")
 
 
-def record(records, transcripts, run_id, now):
+def record(records, transcripts, run_id, now, goals=()):
     rows, first = collect(transcripts)
     if not rows:
         return 0
     start = first or now
     with open(day_file(records, start), "a", encoding="utf-8") as f:
-        f.writelines(lines_of(rows, run_id, start))
+        f.writelines(lines_of(rows, run_id, start, goals))
     return sum(r["points"] for r in rows.values())
 
 
-def rebuild(records, runs):
-    """会話の記録がある起動の行を、作り直して入れ替える。会話の記録がない起動の行は、そのまま残す。"""
+def rebuild(records, runs, goals=(), since=None):
+    """会話の記録がある起動の行を、作り直して入れ替える。会話の記録がない起動の行は、そのまま残す。
+    since（リポジトリができた時）より前の起動は入れない（作り直す前の、別のリポジトリのもの）"""
     fresh = {}
     for run_id in sorted(os.listdir(runs)):
         rows, first = collect(os.path.join(runs, run_id))
-        if rows and first:
-            fresh[run_id] = (first, lines_of(rows, run_id, first))
+        if rows and first and (since is None or first >= since):
+            fresh[run_id] = (first, lines_of(rows, run_id, first, goals))
     d = os.path.join(records, "usage")
     for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
         path = os.path.join(d, f)
@@ -182,30 +200,40 @@ def rebuild(records, runs):
     return len(fresh)
 
 
-def report(texts):
-    """活動の表（モデル・深さごと、エージェント × モデル・深さごと）"""
-    rows = []
+def report(texts, goal=None):
+    """活動の表。goal がなければ制作ごとの表も出す。goal を渡すと、その制作だけ（0 は制作の外）"""
+    rows, titles = [], {0: "制作の外"}
     for text in texts:
         for line in text.splitlines():
             try:
                 d = json.loads(line)
-                rows.append(((d["agent"], f"{d['model']}・{d['effort']}"), [float(d.get(k) or 0) for k in COUNTS]))
+                g = int(d.get("goal") or 0)
+                row = (g, d["agent"], f"{d['model']}・{d['effort']}"), [float(d.get(k) or 0) for k in COUNTS]
             except (ValueError, KeyError, TypeError):
                 continue
+            if goal is None or g == goal:
+                rows.append(row)
+                if g:
+                    titles[g] = f"#{g} {d.get('goal_title') or ''}".strip().replace("|", "／")
     if not rows:
         return "使った量の記録はまだない"
     total = sum(v[-1] for _, v in rows) or 1
 
-    def table(head, keys_of):
+    def table(head, keys_of, order):
         sums = {}
         for k, v in rows:
             key = keys_of(k)
             sums[key] = [a + b for a, b in zip(sums.get(key, [0] * len(COUNTS)), v)]
         out = ["| " + " | ".join([*head, "回", "分", "道具", "書き込み", "書いたトークン", "点", "割合"]) + " |", "|---" * (len(head) + 7) + "|"]
-        for key, v in sorted(sums.items(), key=lambda x: (x[0][:-1], -x[1][-1])):
-            out.append("| " + " | ".join([*key, *(f"{x:,.0f}" for x in v), f"{v[-1] / total:.0%}"]) + " |")
+        for key, v in sorted(sums.items(), key=order):
+            out.append("| " + " | ".join([*map(str, key), *(f"{x:,.0f}" for x in v), f"{v[-1] / total:.0%}"]) + " |")
         return "\n".join(out)
-    return table(["モデル・深さ"], lambda k: (k[1],)) + "\n\n" + table(["エージェント", "モデル・深さ"], lambda k: k)
+    heavy = lambda x: (x[0][:-1], -x[1][-1])  # noqa: E731
+    tables = [table(["モデル・深さ"], lambda k: (k[2],), heavy), table(["エージェント", "モデル・深さ"], lambda k: k[1:], heavy)]
+    if goal is None:
+        first = table(["制作"], lambda k: (titles[k[0]],), lambda x: x[0][0] == titles[0])
+        tables.insert(0, first)
+    return "\n\n".join(tables)
 
 
 def usage_of(texts):
@@ -338,9 +366,9 @@ def read(path):
     return open(path, encoding="utf-8").read() if path and os.path.exists(path) else None
 
 
-def usage_dir(records):
+def usage_dir(records, days=DAYS):
     d = os.path.join(records, "usage")
-    return [read(os.path.join(d, f)) for f in sorted(os.listdir(d))[-DAYS:]] if os.path.isdir(d) else []
+    return [read(os.path.join(d, f)) for f in sorted(os.listdir(d))[-days:]] if os.path.isdir(d) else []
 
 
 def usage_git(days=DAYS):
@@ -355,23 +383,25 @@ def usage_git(days=DAYS):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("what", choices=["show", "report", "check", "record", "apply", "rebuild"])
-    for x in ("--records", "--transcripts", "--run-id", "--models", "--agents", "--runs"):
+    for x in ("--records", "--transcripts", "--run-id", "--models", "--agents", "--runs", "--repo"):
         ap.add_argument(x, default="")
-    ap.add_argument("--days", type=int, default=DAYS)
+    ap.add_argument("--goal", type=int, default=None)
     a = ap.parse_args()
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     agents = a.agents or os.path.join(root, ".claude", "agents")
     models = a.models or os.path.join(root, "docs", "backlog", "models.md")
     budget = budget_of()
     if a.what == "record":
-        total = record(a.records, a.transcripts, a.run_id, datetime.now(timezone.utc))
+        total = record(a.records, a.transcripts, a.run_id, datetime.now(timezone.utc), goals_of(a.repo, names_in(agents)))
         print(f"使った量：{total:.0f} 点")
         return 0
     if a.what == "rebuild":
-        print(f"作り直した起動：{rebuild(a.records, a.runs)}")
+        since = when(todo.gh(f"repos/{a.repo}")["created_at"])
+        print(f"作り直した起動：{rebuild(a.records, a.runs, goals_of(a.repo, names_in(agents)), since)}")
         return 0
     if a.what == "report":
-        print(report(usage_dir(a.records) if a.records else usage_git(max(1, a.days))))
+        every = 10_000
+        print(report(usage_dir(a.records, every) if a.records else usage_git(every), a.goal))
         return 0
     names = names_in(agents)
     if a.what == "check":

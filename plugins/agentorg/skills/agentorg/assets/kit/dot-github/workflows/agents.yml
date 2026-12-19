@@ -277,8 +277,8 @@ jobs:
             --guard-diff "$RUNNER_TEMP/guard-diff.jsonl" --stderr "$RUNNER_TEMP/parent.err" \
             --rounds "${{ steps.run.outputs.rounds }}" --last-round-start "${{ steps.run.outputs.round_start }}"
           # エージェントごと・モデルごとの使った量（数だけ。会話の中身は書かない）
-          python3 .github/scripts/allocate.py record --records "$RECORDS" --transcripts "$HOME/.claude/projects" \
-            --run-id "${{ github.run_id }}" || echo "::warning::使った量を数えられなかった"
+          GH_TOKEN="$AGENTS_GH_TOKEN" python3 .github/scripts/allocate.py record --records "$RECORDS" --transcripts "$HOME/.claude/projects" \
+            --run-id "${{ github.run_id }}" --repo "${{ github.repository }}" || echo "::warning::使った量を数えられなかった"
           git -C "$RECORDS" add -A
           git -C "$RECORDS" commit -q -m "記録：${{ github.run_id }}（${{ github.event_name }}）" || true
           # movie.yml が先に書き込んでいたら、取り込み直して、もう一度送る

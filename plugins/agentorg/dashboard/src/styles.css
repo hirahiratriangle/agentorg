@@ -130,19 +130,16 @@ th.vert .who::before { margin: 0 0 3px; }
 .with-legend { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .legend { display: flex; gap: 14px; font-size: 12px; font-weight: normal; color: var(--muted); }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
-.days { display: flex; gap: 8px; height: 220px; }
-.day { flex: 1 1 0; max-width: 72px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
-.stack { position: relative; outline-offset: 2px; }
-.stack.v { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--line); min-height: 0; }
-.stack.h { width: 100%; min-width: 120px; height: 20px; display: flex; align-items: center; }
-.stack-bar { display: flex; gap: 2px; overflow: hidden; }
-.v .stack-bar { width: 24px; flex-direction: column-reverse; border-radius: 4px 4px 0 0; min-height: 2px; }
-.h .stack-bar { height: 12px; border-radius: 0 4px 4px 0; min-width: 2px; }
+.stack { position: relative; outline-offset: 2px; width: 100%; min-width: 120px; height: 20px; display: flex; align-items: center; }
+.stack-bar { display: flex; gap: 2px; overflow: hidden; height: 12px; border-radius: 0 4px 4px 0; min-width: 2px; }
 .stack-bar span { flex: 0 1 0; min-width: 0; min-height: 0; }
 .stack:hover::after, .stack:focus-visible::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); z-index: 5; white-space: pre; padding: 6px 10px; border-radius: 6px; font-size: 12px; background: var(--text); color: var(--panel); pointer-events: none; }
-.v.stack:hover::after, .v.stack:focus-visible::after { bottom: auto; top: 0; left: calc(50% + 18px); transform: none; }
-.day:last-child .v.stack:hover::after { left: auto; right: calc(50% + 18px); }
-.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wide { width: 34%; }
 button.plain { border: 0; background: none; padding: 0; }
 .sub-row td { color: var(--muted); }
+.picked { background: color-mix(in srgb, var(--live) 10%, transparent); box-shadow: inset 3px 0 0 var(--live); }
+.nowrap { white-space: nowrap; }
+button.plain { text-align: left; font-weight: 600; }
+.goal-name { min-width: 11em; }
+.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.activity .who { white-space: nowrap; }

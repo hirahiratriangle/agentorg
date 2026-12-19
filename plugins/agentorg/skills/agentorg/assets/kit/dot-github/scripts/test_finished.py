@@ -42,6 +42,17 @@ case("開いている作りたいものは終わっていない", nums(it(1, "�
 case("受け入れずに閉じたものは数えない", nums(it(1, "作る", [A, C, ALL], human=False)), [])
 case("エージェントの Issue は数えない", nums(it(1, "【a】反復", [A, C, ALL])), [])
 
+# 制作の始まりと終わり
+def goal_of(num, start, said=(), **k):
+    return dict(it(num, "作る", said, **k), created=T(start), closed=T(9))
+
+
+gs = finished.goals(N, [goal_of(1, 0, [A, C, ALL]), goal_of(5, 5, state="open"), goal_of(6, 8, human=False), dict(it(2, "【a】直す"), created=T(0))])
+case("終わりは、そろったことを書いた時", [(g["number"], g["end"]) for g in gs], [(1, T(3)), (5, None), (6, T(9))])
+at = lambda h: (finished.goal_at(gs, T(h)) or {}).get("number")  # noqa: E731
+case("その時刻の制作", [at(2), at(4), at(6)], [1, None, 5])
+case("重なれば、あとから始まったもの。終われば戻る", [at(8), at(10)], [6, 5])
+
 print(f"{ok + len(ng)}件中 {ok}件が想定どおり")
 for x in ng:
     print("NG", x)

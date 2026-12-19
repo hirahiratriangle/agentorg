@@ -108,10 +108,17 @@ with tempfile.TemporaryDirectory() as t:
     case("残した量を読み戻せる", al.usage_of(al.usage_dir(t)), {("a", "sonnet", "high"): (1, 1.0)})
     case("日本時間の日付のファイルに残す", os.listdir(os.path.join(t, "usage")), ["2026-12-19.jsonl"])
     case("活動の表に出る", "| a | sonnet・high | 1 | 0 | 3 | 1 | 5,000 | 1 | 100% |" in al.report(al.usage_dir(t)), True)
+    gs = [{"number": 7, "title": "作る", "start": al.when("2026-12-18T15:00:00Z"), "end": al.when("2026-12-18T17:00:00Z")}]
+    al.record(t, t, "2", al.datetime.now(al.timezone.utc), gs)
+    text = al.report(al.usage_dir(t))
+    case("制作ごとに分ける", ("| #7 作る | 1 |" in text, "| 制作の外 | 1 |" in text), (True, True))
+    case("制作を選べる", ("| 制作 |" in al.report(al.usage_dir(t), 7), al.report(al.usage_dir(t), 8)), (False, "使った量の記録はまだない"))
+    os.remove(os.path.join(t, "usage", "2026-12-19.jsonl"))
     with open(os.path.join(t, "usage", "2026-12-19.jsonl"), "a", encoding="utf-8") as f:
         f.write('{"run_id": "9", "agent": "a", "model": "opus", "effort": "max", "runs": 1, "output": 1, "points": 7}\n')
     os.makedirs(os.path.join(t, "runs"))
     os.rename(os.path.join(t, "x"), os.path.join(t, "runs", "1"))
+    case("リポジトリができる前の起動は入れない", al.rebuild(t, os.path.join(t, "runs"), since=al.when("2026-12-19T00:00:00Z")), 0)
     al.rebuild(t, os.path.join(t, "runs"))
     al.rebuild(t, os.path.join(t, "runs"))
     case("作り直しても重ならず、会話の記録がない起動は残る", al.usage_of(al.usage_dir(t)),

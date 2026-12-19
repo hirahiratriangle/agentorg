@@ -229,7 +229,7 @@ def fetch(repo, now):
     for r in rows:
         num = r["number"]
         it = {"number": num, "title": r["title"], "state": r["state"], "pr": "pull_request" in r,
-              "created": when(r["created_at"]), "said": list(by_issue.get(num, [])), "base": None, "last_commit": None,
+              "created": when(r["created_at"]), "closed": when(r.get("closed_at")), "said": list(by_issue.get(num, [])), "base": None, "last_commit": None,
               "closed_by_human": False, "labels": [x["name"] for x in r.get("labels", [])],
               "merged": bool((r.get("pull_request") or {}).get("merged_at"))}
         # 本文も、出した時刻に書いたものとして数える（宛先など）

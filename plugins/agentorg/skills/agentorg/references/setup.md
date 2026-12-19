@@ -159,7 +159,7 @@ cd "${CLAUDE_PLUGIN_ROOT}/dashboard" && npm install && APP_REPO=<repo> npm run d
 ```bash
 gh repo clone <持ち主>/<アプリ>-records /tmp/private-records
 git clone --branch records https://github.com/<持ち主>/<アプリ>.git /tmp/records
-python3 .github/scripts/allocate.py rebuild --records /tmp/records --runs /tmp/private-records/runs
+python3 .github/scripts/allocate.py rebuild --records /tmp/records --runs /tmp/private-records/runs --repo <持ち主>/<アプリ>
 ```
 
 `/tmp/records` で `git diff` を見て、数だけが入っていることを確かめてから、コミットして push する。
