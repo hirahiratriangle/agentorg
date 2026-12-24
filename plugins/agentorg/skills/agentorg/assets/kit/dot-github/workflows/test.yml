@@ -35,6 +35,7 @@ jobs:
           python3 .github/scripts/test_todo.py
           python3 .github/scripts/test_backlog.py
           python3 .github/scripts/test_finished.py
+          python3 .github/scripts/test_resume.py
           python3 .github/scripts/test_allocate.py
 
       - name: 要件の変更が、実装とテストまで反映されているか（憲法第6条15）

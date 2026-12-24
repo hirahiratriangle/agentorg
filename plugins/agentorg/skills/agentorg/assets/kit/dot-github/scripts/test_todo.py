@@ -109,6 +109,25 @@ case("ラベルと、動いていない日数", todo.compute(N, [old], datetime(
      ["開いている Issue：#32「【a】相談」（a）［意見割れ］、最後の書き込みから 3 日"])
 case("1 日たっていなければ日数を出さない", "最後の書き込み" in todo.compute(N, [old], NOW)[1][0], False)
 
+# 考える工程の相談（第6条17）：問いは T(1)。案は互いを見ずに書き、往復が一つ終わったら担当がまとめる
+ask = issue(40, "【a】相談：25 成績の表示", [(T(1), "考えるべき点と事実"), (T(3), "【b】案：保存しない")])
+ask["created"] = T(1)
+td, sh = todo.compute(N, [ask], NOW, prev_round=T(0))
+case("往復の途中：まだ書いていない者に案を書くを出す", [x[:4] for x in td["c"]], ["案を書く"])
+case("往復の途中：書いた者には出さない", [x for x in td["b"] if x.startswith("案を書く")], [])
+case("往復の途中：担当にまとめるは出さない", [x for x in td["a"] if x.startswith("まとめる")], [])
+case("全員の欄に事実", sh[0], "相談 #40「【a】相談：25 成績の表示」：担当 a、案を書いた b、案を書く往復の途中")
+td, sh = todo.compute(N, [ask], NOW, prev_round=T(2))
+case("往復が済んだ：担当にまとめる", [x[:4] for x in td["a"] if x.startswith("まとめる")], ["まとめる"])
+case("往復が済んだ：案を書くは出さない", [x for x in td["c"] if x.startswith("案を書く")], [])
+td, sh = todo.compute(N, [ask], NOW, prev_round=None)
+case("前の往復が分からなければ、まだ途中とみる", [x[:4] for x in td["c"]], ["案を書く"])
+merged = pr(41, "【a】計画のPR：成績の表示", [(T(4), "相談の結果をまとめた。Closes #40")], T(4))
+td, sh = todo.compute(N, [ask, merged], NOW, prev_round=T(2))
+case("まとめのPRが出ていれば、まとめるは出さない", [x for x in td["a"] if x.startswith("まとめる")], [])
+case("まとめのPRを事実として出す", sh[0].endswith("まとめのPR #41"), True)
+case("閉じた相談は数えない", todo.compute(N, [dict(ask, state="closed")], NOW, prev_round=T(0))[0]["c"], [])
+
 print(f"{ok + len(ng)}件中 {ok}件が想定どおり")
 for x in ng:
     print("NG", x)

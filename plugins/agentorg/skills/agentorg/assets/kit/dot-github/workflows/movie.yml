@@ -83,8 +83,14 @@ jobs:
           git add -A
           if git diff --cached --quiet; then echo "新しい録画はない"; exit 0; fi
           git commit -q -m "録画：すべての活動の終わり"
-          # そのあいだに起動の記録が入っていたら、その上に載せる
-          git push -q origin records || { git pull -q --rebase origin records && git push -q origin records; }
+          # そのあいだに起動の記録が入っていたら、その上に載せる（3 回まで。*.jsonl は union で両方の行を残す）
+          mkdir -p .git/info && echo '*.jsonl merge=union' >> .git/info/attributes
+          for i in 1 2 3; do
+            git push -q origin records && break
+            git pull -q --rebase origin records || { git rebase --abort 2>/dev/null; git pull -q --no-rebase origin records; } || true
+            [ "$i" = 3 ] && { echo "::warning::records ブランチに送れなかった"; exit 1; }
+            sleep $(( i * 5 ))
+          done
 
       - name: 動画にして、リリースに置く
         if: steps.done.outputs.issues != ''

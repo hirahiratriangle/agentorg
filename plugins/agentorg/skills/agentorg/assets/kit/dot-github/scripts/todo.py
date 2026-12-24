@@ -22,6 +22,10 @@ GitHub を読みに行かずに終わる（読む量を減らし、トークン�
 - 人間の指示：開いている人間の Issue と、そこへの人間のコメント（第6条12）
 - バックログと反復（全員の欄に事実だけ）：develop のバックログの「済」の数・残りの条件・古いままの条件、
   開いている反復の Issue に、確かめと振り返りを誰が書いたか（第6条14・15）。次に誰が何をするかは書かない
+- 考える工程の相談（第6条17）：開いている「【担当】相談：…」の Issue に、誰が「【名前】案：」を書いたか（全員の欄に事実だけ）。
+  問いを立てたあとに始まった往復がまだ終わっていなければ、担当以外でまだ書いていない者に「案を書く（言うことがあれば）」を出す。
+  終わっていれば、担当に「まとめる」を出す。往復が終わったかは、前の往復の始まりの時刻（--prev-round-start）で見る。
+  案の中身は読まない・数で何も決めない
 確かめられなかったときは、その旨を書き、エージェントはいつもどおり GitHub を読む（止まるより続ける）。
 """
 import argparse
@@ -45,6 +49,8 @@ CHECKED = re.compile(r"\s*【([a-z]+)】\s*確かめ")
 REVIEWED = re.compile(r"\s*【kaizen】\s*振り返り")
 CHECKERS = ("test", "riyousha", "seika")
 RECORD = re.compile(r"\s*【kiroku】\s*運用記録：\s*#(\d+)(?!\d)")
+CONSULT = re.compile(r"\s*【([a-z]+)】\s*相談：")
+PROPOSAL = re.compile(r"\s*【([a-z]+)】\s*案：")
 DAYS = 14
 JST = timezone(timedelta(hours=9))
 
@@ -101,11 +107,41 @@ def still(it, said, now):
     return f"、最後の書き込みから {days} 日" if days >= 1 else ""
 
 
-def compute(names, items, now):
+def consults(names, items, todo, shared, prev_round):
+    """考える工程の相談（第6条17）。prev_round は前の往復が始まった時刻（なければ None）。
+    問いのあとに前の往復が始まっていれば、その往復は今の往復の前に終わっているので、案を書く往復は済んでいる"""
+    for it in items:
+        m = CONSULT.match(it["title"]) if not it["pr"] and it["state"] == "open" else None
+        if not m:
+            continue
+        owner, asked = m.group(1), it.get("created")
+        ref = f"#{it['number']}「{it['title']}」"
+        wrote = sorted({p.group(1) for _, b in it["said"] for p in [PROPOSAL.match(b or "")] if p and p.group(1) in names})
+        passed = bool(prev_round and asked and prev_round > asked)
+        # まとめのPR（本文に Closes #番号）がもう出ていれば、まとめるは出さない
+        closes = re.compile(rf"(?i)\bcloses\s+#{it['number']}(?!\d)")
+        summary = [p["number"] for p in items if p["pr"] and p["state"] == "open" and any(closes.search(b or "") for _, b in p["said"])]
+        shared.append(f"相談 {ref}：担当 {owner}、案を書いた {'・'.join(wrote) or 'なし'}、"
+                      + ("案を書く往復は済んだ" if passed else "案を書く往復の途中")
+                      + (f"、まとめのPR {'・'.join(f'#{n}' for n in summary)}" if summary else ""))
+        if summary:
+            continue
+        if passed:
+            if owner in todo:
+                todo[owner].append(f"まとめる：{ref}（問いのあとの往復が終わった。案を書いた {'・'.join(wrote) or 'なし'}）")
+        else:
+            for n in names:
+                if n != owner and n not in wrote:
+                    todo[n].append(f"案を書く（言うことがあれば一度）：{ref}（書く前に、ほかの者の案を読まない）")
+
+
+def compute(names, items, now, prev_round=None):
     """items：Issue・PR ごとの辞書（number・title・state・pr・base・closed_by_human・said（(日時, 本文) の並び）・last_commit）。
+    prev_round：前の往復が始まった時刻（相談の往復が済んだかを見る）。
     戻り値：{名前: [やること]}・全員向けの欄（[行]）"""
     todo = {n: [] for n in names}
     shared = []
+    consults(names, items, todo, shared, prev_round)
     # 運用記録のPR：{作りたいものの番号: 開いているか・マージされたか}。マージされずに閉じたものは、ないものとみなす
     records = {}
     for it in items:
@@ -270,12 +306,13 @@ def main():
     ap.add_argument("--repo", required=True)
     ap.add_argument("--agents", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--prev-round-start", default="", help="前の往復が始まった時刻（UTC、ISO 形式）")
     a = ap.parse_args()
     names = sorted(f[:-3] for f in os.listdir(a.agents) if f.endswith(".md"))
     now = datetime.now(timezone.utc)
     try:
         items = fetch(a.repo, now)
-        todo, shared = compute(names, items, now)
+        todo, shared = compute(names, items, now, when(a.prev_round_start))
         try:
             shared += progress(items, fetch_backlog(a.repo))
         except Exception as e:  # バックログが読めなくても、ほかのまとめは渡す

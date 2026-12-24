@@ -35,7 +35,8 @@ TOKENS = ('APPNAME', 'APPTITLE', 'REPOOWNER', 'USERS', 'TODAY', 'KITVERSION')
 # 仕組みのファイル（アプリごとに書き換えない。--upgrade で置き換える）
 MECHANISM = (
     '.claude/hooks/guard.py', '.claude/hooks/test_guard.py', '.claude/settings.json',
-    '.github/workflows/agents.yml', '.github/workflows/test.yml', '.github/workflows/movie.yml',
+    '.github/workflows/agents.yml', '.github/workflows/test.yml', '.github/workflows/movie.yml', '.github/workflows/resume.yml',
+    '.github/scripts/resume.py', '.github/scripts/test_resume.py',
     '.github/scripts/records.py', '.github/scripts/moved.py', '.github/scripts/test_records.py',
     '.github/scripts/todo.py', '.github/scripts/test_todo.py',
     '.github/scripts/backlog.py', '.github/scripts/test_backlog.py', 'docs/backlog/TEMPLATE.md',

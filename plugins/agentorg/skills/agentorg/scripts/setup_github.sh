@@ -13,7 +13,7 @@
 #      main    ：PR 必須・承認1件・test 必須・削除と強制 push の禁止。Repository admin の例外（PR のときだけ）
 #      develop ：PR 必須・test 必須・削除と強制 push の禁止。例外なし
 #   4. 止めるスイッチ AGENTS_ENABLED=false
-#   5. Actions の方針：agents.yml だけに issues・issue_comment・pull_request_target・schedule・workflow_dispatch を許す
+#   5. Actions の方針：agents.yml だけに issues・issue_comment・pull_request_target・workflow_dispatch を許す
 #   6. 会話の記録（開発ログ）の非公開リポジトリ <リポジトリ名>-records と、変数 RECORDS_REPO
 #      （公開リポジトリでは、GitHub が既定で pull_request_target を止めているため）
 #
@@ -87,7 +87,7 @@ else
 {"name": "agents.yml に出来事を許す", "enforcement": "active",
  "conditions": {"workflow_path": {"include": [".github/workflows/agents.yml"], "exclude": []}},
  "rules": [{"type": "restrict_action_events",
-            "parameters": {"allowed_events": ["issues", "issue_comment", "pull_request_target", "schedule", "workflow_dispatch"]}}]}
+            "parameters": {"allowed_events": ["issues", "issue_comment", "pull_request_target", "workflow_dispatch"]}}]}
 JSON
   say "作った：agents.yml に出来事を許す"
 fi
