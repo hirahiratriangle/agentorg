@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { byGoal, hoursText, sumBy, totalMinutes, usageRows } from './usage.js'
+import { activeMinutes, byGoal, hoursText, sumBy, usageRows } from './usage.js'
 
 const row = (time, goal, agent, model, points, run_id = time) =>
   JSON.stringify({ run_id, time, goal, goal_title: goal && `作る${goal}`, agent, model, effort: 'high', runs: 1, minutes: 2, tools: 3, writes: 1, output: 10, points })
@@ -30,8 +30,11 @@ test('エージェントごとに合計し、モデルごとの点を持つ', ()
   assert.deepEqual([jissou.key, jissou.runs, jissou.minutes, jissou.points, jissou.by], ['jissou', 2, 4, 22, { haiku: 0, sonnet: 2, opus: 20 }])
 })
 
-test('総作業時間は、エージェントそれぞれが動いた時間の合計', () => {
-  assert.equal(totalMinutes(rows), 10)
-  assert.equal(totalMinutes([]), 0)
+test('総作業時間は、起動ごとに動いていた時間を 1 回だけ足す', () => {
+  const r = (run_id, minutes, active) => ({ run_id, minutes, active })
+  assert.equal(activeMinutes([r('a', 5, 7.5), r('a', 6, 7.5), r('b', 3, 3)]), 10.5)
+  assert.equal(activeMinutes([r('a', 5), r('a', 6), r('b', 3, 3)]), 9) // active のない前の記録は、いちばん長い体
+  assert.equal(activeMinutes(rows), 8)
+  assert.equal(activeMinutes([]), 0)
   assert.deepEqual([0, 25.4, 59.6, 60, 805.2, 60000].map(hoursText), ['0分', '25分', '1時間', '1時間', '13時間25分', '1,000時間'])
 })

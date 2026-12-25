@@ -26,8 +26,16 @@ export function sumBy(rows, keyOf) {
   return [...out.values()]
 }
 
-/** 総作業時間（分）：エージェントそれぞれが動いた時間の合計。同時に動いた分も、それぞれ足す。 */
-export const totalMinutes = (rows) => rows.reduce((sum, r) => sum + r.minutes, 0)
+/**
+ * 総作業時間（分）：部隊が実際に動いていた時間。同時に動いていた分は 1 回だけ数え、利用上限などで止まっていた間は入らない。
+ * 起動ごとの値（active。allocate.py が、その起動のどの行にも同じ値を書く）を、起動ごとに 1 回足す。
+ * active のない前の記録は、いちばん長く動いたエージェントの時間とみなす
+ */
+export function activeMinutes(rows) {
+  const by = new Map()
+  for (const r of rows) by.set(r.run_id, Math.max(by.get(r.run_id) || 0, Number(r.active) || r.minutes))
+  return [...by.values()].reduce((a, b) => a + b, 0)
+}
 
 /** 分を「13時間25分」の形にする。1 時間に満たなければ「25分」。 */
 export function hoursText(minutes) {

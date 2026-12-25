@@ -1,9 +1,9 @@
 // 活動：制作（作りたいもの）ごとに、誰が、どのモデルで、どれだけ動いたか（records の usage/）。
-// いちばん上は総作業時間（エージェントそれぞれが動いた時間の合計）で、全体と、選んだ制作の分。
+// いちばん上は総作業時間（部隊が実際に動いていた時間。止まっていた間は入らない）で、全体と、選んだ制作の分。
 // 上の表で制作を選ぶと、総作業時間の右側と、下のエージェントとモデルの表がその制作のものになる。はじめは、いちばん新しい制作。
 import { useState } from 'react'
 import { Who, fmt } from './parts.jsx'
-import { MODELS, byGoal, hoursText, sumBy, totalMinutes } from './usage.js'
+import { MODELS, activeMinutes, byGoal, hoursText, sumBy } from './usage.js'
 
 const NAME = { haiku: 'Haiku', sonnet: 'Sonnet', opus: 'Opus' }
 const num = (x) => (x > 0 && x < 1 ? '1 未満' : Math.round(x).toLocaleString('ja-JP'))
@@ -49,7 +49,7 @@ const Cells = ({ x }) => (
 const Heads = () => (
   <>
     <th className="n">回</th>
-    <th className="n">分</th>
+    <th className="n" title="エージェントそれぞれが動いた時間の合計">分</th>
     <th className="n">道具</th>
     <th className="n" title="Issue・PR を作る、コメントする、レビューする、マージするなどのコマンドの数">
       書き込み
@@ -78,15 +78,15 @@ export default function Activity({ data, colors, names }) {
   return (
     <>
       <section>
-        <h2 title="エージェントそれぞれが動いた時間の合計">総作業時間</h2>
+        <h2 title="部隊が実際に動いていた時間。利用上限などで止まっていた間は含まない">総作業時間</h2>
         <dl className="totals">
           <div>
             <dt>全体</dt>
-            <dd>{hoursText(totalMinutes(data.usage))}</dd>
+            <dd>{hoursText(activeMinutes(data.usage))}</dd>
           </div>
           <div>
             <dt>{nameOf(goal)}</dt>
-            <dd>{hoursText(goal.minutes)}</dd>
+            <dd>{hoursText(activeMinutes(rows))}</dd>
           </div>
         </dl>
       </section>
