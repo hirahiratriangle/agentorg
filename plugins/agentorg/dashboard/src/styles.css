@@ -143,3 +143,6 @@ button.plain { text-align: left; font-weight: 600; }
 .goal-name { min-width: 11em; }
 .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .activity .who { white-space: nowrap; }
+.totals { display: flex; flex-wrap: wrap; gap: 12px 48px; margin: 0; }
+.totals dt { color: var(--muted); font-size: 13px; }
+.totals dd { margin: 2px 0 0; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }

@@ -26,6 +26,16 @@ export function sumBy(rows, keyOf) {
   return [...out.values()]
 }
 
+/** 総作業時間（分）：エージェントそれぞれが動いた時間の合計。同時に動いた分も、それぞれ足す。 */
+export const totalMinutes = (rows) => rows.reduce((sum, r) => sum + r.minutes, 0)
+
+/** 分を「13時間25分」の形にする。1 時間に満たなければ「25分」。 */
+export function hoursText(minutes) {
+  const m = Math.round(minutes)
+  const h = Math.floor(m / 60)
+  return h ? `${h.toLocaleString('ja-JP')}時間${m % 60 ? `${m % 60}分` : ''}` : `${m}分`
+}
+
 /** 制作ごとの合計（新しい順。制作の外は最後）。from・to は最初と最後の起動の時刻、wakes は起動の数。 */
 export function byGoal(rows) {
   return sumBy(rows, (r) => r.goal)
