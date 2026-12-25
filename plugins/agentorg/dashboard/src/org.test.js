@@ -23,6 +23,7 @@ test('立場は guard.py と同じ書き出し', () => {
   assert.deepEqual(stanceOf('【hantai】反対\n理由'), { name: 'hantai', stance: '反対' })
   assert.deepEqual(stanceOf('【kiroku】 意見なし'), { name: 'kiroku', stance: '意見なし' })
   assert.equal(stanceOf('賛成です【hantai】賛成'), null)
+  assert.equal(stanceOf('【youken】反対への応え'), null)
 })
 
 const pr = { title: '【youken】要件', user: { login: 'acct' } }
