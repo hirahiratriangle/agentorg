@@ -33,6 +33,8 @@ node --check .github/scripts/film/film.js || { echo "NG：フィルムの画面�
 python3 .claude/hooks/test_guard.py | tail -1
 python3 .github/scripts/test_records.py 2>&1 | tail -1
 python3 .github/scripts/test_todo.py 2>&1 | tail -1
+python3 .github/scripts/test_reviewers.py 2>&1 | tail -1
+python3 .github/scripts/test_flow.py 2>&1 | tail -1
 python3 .github/scripts/test_backlog.py 2>&1 | tail -1
 python3 .github/scripts/test_finished.py 2>&1 | tail -1
 python3 .github/scripts/test_resume.py 2>&1 | tail -1

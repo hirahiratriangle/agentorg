@@ -52,14 +52,19 @@ export function build(raw, { days, asOf }) {
   const issues = raw.issues.filter((i) => Date.parse(i.updated_at) >= sinceMs)
   const titles = Object.fromEntries(raw.issues.map((i) => [i.number, i.title]))
 
+  // 「もとのPR：#番号」が入ったか。期間の外で動いていないものは分からないので、入ったとみなす
+  const merged = (n) => {
+    const it = raw.issues.find((i) => i.number === n)
+    return !it || Boolean(it.pull_request?.merged_at)
+  }
   const consents = raw.developPRs.map((pr) => {
-    const { comments: cs = [], reviews: rs = [], commits = [] } = raw.prs[pr.number] || {}
+    const { comments: cs = [], reviews: rs = [], commits = [], files = null } = raw.prs[pr.number] || {}
     const said = [
       ...cs.map((c) => ({ at: c.created_at, login: c.user?.login, body: c.body })),
       ...rs.map((r) => ({ at: r.submitted_at, login: r.user?.login, body: r.body })),
     ]
     const dates = commits.map((c) => c.commit?.committer?.date)
-    return { pr, labels: pr.labels.map((l) => l.name), reviews: rs, ...consentOf(pr, said, dates, names) }
+    return { pr, labels: pr.labels.map((l) => l.name), reviews: rs, ...consentOf(pr, said, dates, names, files, merged) }
   })
 
   const reviewEvents = consents.flatMap(({ pr, reviews }) =>

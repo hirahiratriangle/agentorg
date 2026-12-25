@@ -38,7 +38,7 @@ MECHANISM = (
     '.github/workflows/agents.yml', '.github/workflows/test.yml', '.github/workflows/movie.yml', '.github/workflows/resume.yml',
     '.github/scripts/resume.py', '.github/scripts/test_resume.py',
     '.github/scripts/records.py', '.github/scripts/moved.py', '.github/scripts/test_records.py',
-    '.github/scripts/todo.py', '.github/scripts/test_todo.py',
+    '.github/scripts/todo.py', '.github/scripts/test_todo.py', '.github/scripts/reviewers.py', '.github/scripts/test_reviewers.py', '.github/scripts/test_flow.py',
     '.github/scripts/backlog.py', '.github/scripts/test_backlog.py', 'docs/backlog/TEMPLATE.md',
     '.github/scripts/allocate.py', '.github/scripts/test_allocate.py', 'docs/backlog/TEMPLATE-models.md',
     '.github/scripts/record.mjs', '.github/scripts/screenshot.mjs',

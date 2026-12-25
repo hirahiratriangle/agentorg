@@ -33,15 +33,41 @@ export function stanceOf(text) {
   return m ? { name: m[1].trim(), stance: m[2] } : null
 }
 
+// だれが見るか（一式の .github/scripts/reviewers.py と同じ決まり。変えるときは両方）
+const LIGHT = ['test', 'hantai', 'youken', 'seika', 'shugo']
+const CRITERIA = /^[+-](?:\s*[-*]\s+[ABDR]\d+(?!\d)|[ \t　]+\S|#+.*受け入れ条件)/
+
+/** テストだけ・受け入れ条件などを変えない文書だけのPRか（3体で見てよいか） */
+export function isLight(files) {
+  if (!files?.length || files.length >= 100) return false
+  return files.every((f) => {
+    if (![f.filename, f.previous_filename].filter(Boolean).every((n) => /^(tests|docs)\//.test(n) || n === 'test.sh')) return false
+    if (/^docs\/design\//.test(f.filename) || f.filename === 'docs/backlog/models.md') return false
+    if (!/^docs\/requirements\//.test(f.filename)) return true
+    return Boolean(f.patch) && !['added', 'removed', 'renamed'].includes(f.status) && !f.patch.split('\n').some((l) => CRITERIA.test(l))
+  })
+}
+
+function reviewersOf(others, files, bodies, agents) {
+  if (!isLight(files)) return others
+  if (bodies.some((b) => agents.includes(/^\s*【([a-z]+)】\s*全員で見る/.exec(b || '')?.[1]))) return others
+  const few = LIGHT.filter((n) => others.includes(n)).slice(0, 3)
+  return few.length === 3 ? few : others
+}
+
+/** 本文の「もとのPR：#33」の番号 */
+export const basesOf = (body) => [...(body || '').matchAll(/もとのPR[：:]\s*((?:#\d+[、,\s]*)+)/g)].flatMap((m) => [...m[1].matchAll(/#(\d+)/g)].map((x) => Number(x[1])))
+
 /**
  * develop へのPRの合意（憲法第6条6・guard.py の check_merge_consent と同じ数え方）。
  * pr: { title, user: { login } }
  * said: [{ at, login, body }]（PRへのコメントとレビュー）
  * commitDates: 各コミットの日時
  */
-export function consentOf(pr, said, commitDates, agents) {
+export function consentOf(pr, said, commitDates, agents, files = null, merged = () => true) {
   const proposer = speakerOf(pr.title, agents)
-  const others = agents.filter((n) => n !== proposer)
+  const all = agents.filter((n) => n !== proposer)
+  const others = reviewersOf(all, files, said.filter((s) => s.login === pr.user?.login).map((s) => s.body), agents)
   const dates = commitDates.map((d) => Date.parse(d)).filter((t) => !Number.isNaN(t))
   const lastCommit = dates.length ? Math.max(...dates) : null
   const login = pr.user?.login
@@ -53,21 +79,23 @@ export function consentOf(pr, said, commitDates, agents) {
     .sort((a, b) => a.t - b.t)
   for (const s of sorted) {
     const m = stanceOf(s.body)
-    if (!m || s.login !== login || !others.includes(m.name)) continue
+    if (!m || s.login !== login || !all.includes(m.name)) continue
     if (lastCommit !== null && s.t > lastCommit) now[m.name] = { stance: m.stance, at: s.at }
     else before[m.name] = { stance: m.stance, at: s.at }
   }
   const missing = others.filter((n) => !now[n])
-  const against = others.filter((n) => now[n]?.stance === '反対')
+  const against = all.filter((n) => now[n]?.stance === '反対') // 見る者でなくても、反対は止まる
+  const waits = basesOf(pr.body).filter((n) => !merged(n))
   const anyFor = others.some((n) => now[n]?.stance === '賛成')
   let state
   if (!proposer) state = '名乗りなし'
   else if (lastCommit === null) state = '確かめられない'
+  else if (waits.length) state = `#${waits[0]} 待ち`
   else if (against.length) state = '反対あり'
   else if (missing.length) state = '検討待ち'
   else if (!anyFor) state = '賛成なし'
   else state = 'マージできる'
-  return { proposer, others, now, before, missing, against, state, lastCommit }
+  return { proposer, others, now, before, missing, against, waits, state, lastCommit }
 }
 
 /** 出来事の一覧から、エージェントごとの最後の動きと件数をまとめる。 */

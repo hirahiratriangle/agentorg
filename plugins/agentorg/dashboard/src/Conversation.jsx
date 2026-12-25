@@ -75,7 +75,7 @@ function ThreadList({ title, items, colors, counts, thread, onThread, consents }
                   <Who name={t.who} color={colors[t.who]} />
                   <span key={t.state} className={`pill tiny flash ${cls}`}>{label}</span>
                   {t.want && <span className="pill tiny live">作りたいもの</span>}
-                  {c && <span className={`pill tiny ${STATE_CLASS[c.state]}`}>{c.state}</span>}
+                  {c && <span className={`pill tiny ${STATE_CLASS[c.state] || 'wait'}`}>{c.state}</span>}
                   {t.labels.filter((l) => LABEL_CLASS[l] && l !== 'エージェント起票').map((l) => (
                     <span key={l} className={`pill tiny ${LABEL_CLASS[l]}`}>{l}</span>
                   ))}
@@ -94,11 +94,12 @@ function ThreadList({ title, items, colors, counts, thread, onThread, consents }
 function ConsentRow({ c, names, colors }) {
   return (
     <div className="consent-row">
-      <span className={`pill ${STATE_CLASS[c.state]}`}>{c.state}</span>
+      <span className={`pill ${STATE_CLASS[c.state] || 'wait'}`}>{c.state}</span>
       {names.map((n) => {
-        if (n === c.proposer) return null
         const now = c.now[n]
         const old = c.before[n]
+        // 見る者と、そのほかで立場を書いた者だけを出す
+        if (n === c.proposer || (!c.others.includes(n) && !now && !old)) return null
         const s = now?.stance || old?.stance
         return (
           <span key={n} className={`stance ${now ? 'st-' + now.stance : old ? 'old' : 'none'}`} title={now ? `${now.stance}（${fmt(now.at)}）` : old ? `前のコミットへの立場：${old.stance}` : 'まだ'}>

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { unansweredOf, addresseesOf, consentOf, frontmatter, speakerOf, stanceOf, wakesByRun, activityByAgent } from './org.js'
+import { unansweredOf, addresseesOf, basesOf, isLight, consentOf, frontmatter, speakerOf, stanceOf, wakesByRun, activityByAgent } from './org.js'
 
 const AGENTS = ['chousei', 'hantai', 'jissou', 'youken']
 
@@ -107,4 +107,34 @@ test('問いかけられた場所で応えていない問いかけ（v0.9）', (
   ]
   const u = unansweredOf(ev, AGENTS)
   assert.deepEqual(u.map((q) => [q.number, q.waiting]), [[45, 'youken'], [50, 'chousei']])
+})
+
+const TEN = ['chousei', 'hantai', 'jissou', 'kaizen', 'kiroku', 'riyousha', 'seika', 'shugo', 'test', 'youken']
+const jp = { title: '【jissou】テスト', user: { login: 'acct' } }
+const yes = (...ns) => ns.map((n) => c('2026-12-16T02:00:00Z', `【${n}】賛成`))
+const T1 = ['2026-12-16T01:00:00Z']
+const tests = [{ filename: 'tests/a.js', status: 'modified', patch: '+x' }]
+
+test('テストだけのPRは3体で見る。ほかの者の反対でも止まり、「全員で見る」で広がる', () => {
+  const r = consentOf(jp, yes('test', 'hantai', 'youken'), T1, TEN, tests)
+  assert.deepEqual([r.others, r.state], [['test', 'hantai', 'youken'], 'マージできる'])
+  assert.equal(consentOf(jp, [...yes('test', 'hantai', 'youken'), c('2026-12-16T02:00:00Z', '【kaizen】反対')], T1, TEN, tests).state, '反対あり')
+  assert.equal(consentOf(jp, [...yes('test', 'hantai', 'youken'), c('2026-12-16T02:00:00Z', '【test】全員で見る')], T1, TEN, tests).others.length, 9)
+  assert.equal(consentOf(jp, [], T1, TEN, [{ filename: 'app/a.js', patch: '+x' }]).others.length, 9)
+  assert.equal(consentOf(jp, [], T1, TEN).others.length, 9)
+})
+
+test('見分け方は reviewers.py と同じ', () => {
+  const req = (patch, status = 'modified') => [{ filename: 'docs/requirements/1-a.md', status, patch }]
+  assert.equal(isLight(req('+## 記録\n+- 反復 1')), true)
+  for (const p of ['+- A1 新しい', '+- B3 ルール', '+  確かめ方：比べる', '-## 受け入れ条件']) assert.equal(isLight(req(p)), false)
+  assert.equal(isLight(req('+x', 'added')), false)
+  assert.equal(isLight([{ filename: 'docs/design/1.md', patch: '+x' }]), false)
+})
+
+test('もとのPRが入るまで待つ', () => {
+  assert.deepEqual(basesOf('もとのPR：#33、#40\nCloses #5'), [33, 40])
+  const p = { ...jp, body: 'もとのPR：#33' }
+  assert.equal(consentOf(p, yes('test', 'hantai', 'youken'), T1, TEN, tests, () => false).state, '#33 待ち')
+  assert.equal(consentOf(p, yes('test', 'hantai', 'youken'), T1, TEN, tests, () => true).state, 'マージできる')
 })
