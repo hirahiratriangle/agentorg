@@ -59,8 +59,9 @@ T=$(security find-generic-password -s agentorg-agents -w); case "$T" in github_p
 **macOS 以外**（キーチェーンがない）では、Secrets に入れるときに値を貼る：`gh secret set AGENTS_GH_TOKEN -R <repo>` と打つと
 値を聞かれ、画面には出ない（`CLAUDE_CODE_OAUTH_TOKEN` も同じ）。
 
-**リポジトリを作り直したとき**は、名前が同じでも GitHub の中では別のリポジトリになる。fine-grained token の
-Repository access でリポジトリを選び直してから、Secrets を入れ直す。
+**リポジトリを作り直したとき**は、名前が同じでも GitHub の中では別のリポジトリになる。エージェント用のトークン
+（見える化の画面をサイトで使っているなら、読むだけのトークンも）の Repository access でリポジトリを選び直してから、
+Secrets を入れ直す。トークンは作り直さない（値が変わる）。
 
 
 Claude の契約のトークンも、すべてのアプリで同じものを使う。まだなければ作る：
@@ -145,7 +146,8 @@ gh variable set AGENTS_ENABLED -R <repo> --body false; for id in $(gh run list -
 見える化の画面（このプラグインの `dashboard/`）で見る。
 
 - サイト：hirahira_room のトップページのアプリ「エージェント部隊」。本番のアプリ設定 `AGENTORG_REPO` にアプリのリポジトリを入れる
-  （読むトークンは `AGENTORG_GH_TOKEN`。値は人間が入れる）
+  （読むトークンは `AGENTORG_GH_TOKEN`。値は人間が入れる。権限は Contents・Issues・Pull requests・Actions・Variables の
+  Read-only だけ。画面は何も書かない）
 - 手元：アプリのリポジトリを渡して開く
 
 ```bash

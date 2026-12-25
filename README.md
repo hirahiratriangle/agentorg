@@ -33,7 +33,8 @@ claude plugin install agentorg@hirahira
 手順の全体は [SKILL.md](plugins/agentorg/skills/agentorg/SKILL.md)、GitHub の準備は
 [setup.md](plugins/agentorg/skills/agentorg/references/setup.md)。
 
-**気をつけること**：起こす仕組みは、Claude の契約の利用上限を手元の Claude と分け合う（1日12回・1回10体・3往復まで）。
+**気をつけること**：起こす仕組みは、Claude の契約の利用上限を手元の Claude と分け合う（1回10体・3往復まで。1日の回数の上限はない）。
+上限に当たると止まり、戻ると自動で起こし直す。止めたいときは `AGENTS_ENABLED` を `false` にする。
 アプリのリポジトリは公開なので、Issue・PR・記録（records ブランチ）は誰でも読める。個人情報や秘密を書かない。
 
 ## ライセンス

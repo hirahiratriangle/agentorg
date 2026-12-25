@@ -36,6 +36,7 @@ hirahiraroom「実践：エージェント組織でアプリケーションを�
 | `.claude/agents/*.md` | 10体：chousei（調整・9）・kaizen（改善・7）・youken（要件・2）・jissou（実装・5）・test（テスト・6）・shugo（守護・1）・kiroku（記録・4）・seika（成果確認・3）・hantai（反対役・8）・riyousha（ユーザー・9タイプすべて） |
 | `.claude/settings.json`・`.claude/hooks/guard.py`・`test_guard.py` | 違憲審査フックと、その確認（136件） |
 | `.github/workflows/agents.yml`・`.github/scripts/moved.py`・`records.py`・`test_records.py` | 全員を起こす仕組み（往復つき）と、記録を `records` ブランチに残す仕組み |
+| `.github/workflows/resume.yml`・`.github/scripts/resume.py`・`test_resume.py` | 起動が利用上限（5 時間・週）で終わったら、上限の戻る時刻まで Actions の中で待って、全員を起こし直す。定時の起動はない |
 | `.github/scripts/todo.py`・`test_todo.py` | 全員を起こす前に、LLM を使わずに「いまの状態とやること」を計算して渡す |
 | `.github/scripts/backlog.py`・`test_backlog.py`・`docs/backlog/TEMPLATE.md` | バックログ（受け入れ条件と実装・テストの対応表）と、その確かめ。条件が変わったのに実装とテストが古いままのところを見つけ、test.yml で止める（憲法第6条15） |
 | `.github/scripts/allocate.py`・`test_allocate.py`・`docs/backlog/TEMPLATE-models.md` | 誰をどのモデル・どの考える深さで起こすかの割り当て。部隊が決めた重みと、人間が決めた枠（変数 `AGENTS_BUDGET`）から、数値最適化で計算する。使った量は `records` ブランチの `usage/` に残す（憲法第6条16） |
@@ -126,8 +127,8 @@ Secrets は、値を画面に出さないよう、人間がキーチェーンか
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/agentorg/scripts/install.py" --upgrade <リポジトリのルート>
 ```
 
-- 仕組みのファイル（guard.py・test_guard.py・settings.json・agents.yml・test.yml・records.py・moved.py・test_records.py・record.mjs・
-  運用記録のひな形）は、この版のものに置き換わる
+- 仕組みのファイル（`.claude/hooks/`・`settings.json`・`.github/workflows/`・`.github/scripts/`・バックログと運用記録のひな形。
+  一覧は `scripts/install.py` の `MECHANISM`）は、この版のものに置き換わる
 - アプリごとに書いたもの（憲法・CLAUDE.md・10体の定義・README）は変えず、この版の雛形と違うところを知らせる。
   読んで取り込むかを人間が決める（**憲法は人間だけが変える**）。取り込むなら、改正履歴に版・日付・理由を残す
 - 上げたら、作業ブランチで PR にし、人間がマージする。動いている部隊は、main の定義で起こされる
@@ -149,7 +150,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/agentorg/scripts/install.py" --upgrade <�
 - **トークンの値はチャットにも Issue にも貼らない。** キーチェーンから Secrets に流し込む（`scripts/set_secrets.sh`・`references/setup.md`）。
   トークンを作る・キーチェーンに保管する・Secrets に入れるのは人間の作業（Claude は値を扱わない）
 - 起こす仕組みは Claude の契約の利用上限を、手元の Claude と、部隊を入れたほかのアプリと共有する。1日の回数の上限はなく、1回10体
-  （往復で最大30体分）なので、上限に当たると起動の途中で止まる（`wakes/` の `errors` に残る）。動かすアプリは
+  （往復で最大30体分）なので、上限に当たると起動の途中で止まり（`wakes/` の `errors` に残る）、
+  上限が戻ると `resume.yml` が自動で起こし直す。戻ったばかりの分をまた部隊が使うので、手元で使いたいときはスイッチを切る。動かすアプリは
   `AGENTS_ENABLED` で絞る
 - main のルールセットには「Repository admin」の例外がある。承認できる人がいないので、人間が最後の受け入れで
   使う。使ったらマージのコミットにその旨を書く

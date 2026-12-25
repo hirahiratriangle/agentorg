@@ -44,7 +44,7 @@ OUT_DIR=~/Repositories/hirahira_room/works/agentorg/static/agentorg/dashboard np
 
 - 会話（`#/`）：会話と、Issue・PR の一覧
 - 自己紹介（`#/agents`）：10体のカードと、宛先・起動・止められた操作
-- 活動（`#/activity`）：制作（作りたいもの）ごとに、誰が、どのモデルで、どれだけ動いたか。アプリの records ブランチの `usage/`（1.18.0 から。時刻の入った 1.19.0 からの行）を `src/usage.js` で集計する
+- 活動（`#/activity`）：いちばん上に総作業時間（10体それぞれが動いた時間の合計。全体と、選んだ制作の分）。制作（作りたいもの）ごとに、誰が、どのモデルで、どれだけ動いたか。アプリの records ブランチの `usage/`（1.18.0 から。時刻の入った 1.19.0 からの行）を `src/usage.js` で集計する
 
 ## 録画と再生
 
