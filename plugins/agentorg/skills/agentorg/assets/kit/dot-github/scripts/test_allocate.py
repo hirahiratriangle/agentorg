@@ -74,7 +74,45 @@ case("2 回書けば誤り", len(al.parse(W + "| a | 1 | |\n", N)[2]), 1)
 
 # 見込み
 case("記録がなければ見積もり", al.estimate({}, "a", ("opus", "max")), 23.0)
+case("ほかの組の記録からも、仕事の大きさを見る", round(al.estimate({("a", "sonnet", "high"): (997, 997 * 5.2)}, "a", ("opus", "high")), 1), 10.4)
+case("軽く終わった 1 回だけで、その組を安いと見ない", al.estimate({("a", "opus", "high"): (1, 0.1), ("a", "sonnet", "high"): (20, 52)}, "a", ("opus", "high")) > 4.9, True)
+case("ほかの者の記録は使わない", al.estimate({("b", "opus", "max"): (99, 1)}, "a", ("opus", "max")), 23.0)
 case("記録が増えれば記録に近づく", round(al.estimate({("a", "opus", "max"): (997, 997 * 5.0)}, "a", ("opus", "max")), 1), 5.1)
+
+# 計画のPRで決めた表と、反復の終わりまで変えないこと（検討 6）
+mark = al.mark_of(*al.parse(W, N)[:2])
+TB = W + f"\n割り当ての印：{mark}\n\n| エージェント | 組 | 見込み（点） |\n|---|---|---|\n| a | opus・high | 5 |\n| b | sonnet・medium | 1 |\n| c | haiku・high | 0 |\n"
+TP = {"a": ("opus", "high"), "b": ("sonnet", "medium"), "c": ("haiku", "high")}
+case("表に誤りがない", al.parse(TB, N)[2], [])
+case("表のとおりに割り当てる", al.decide(N, TB, {}, 40)[0], TP)
+case("表が枠を超えるなら、計算し直す", (al.decide(N, TB, {}, 5)[0] != TP, al.decide(N, TB, {}, 5)[1] <= 5), (True, True))
+case("見込みが少し動いただけなら、表のまま", al.decide(N, TB, {}, 6.3)[0], TP)
+case("重みだけ直して表が古ければ誤り", len(al.parse(TB.replace("| a | 3 |", "| a | 1 |"), N)[2]), 1)
+case("印がなければ誤り", len(al.parse(TB.replace(mark, ""), N)[2]), 1)
+case("表に足りない者がいれば誤り", len(al.parse(TB.replace("| c | haiku・high | 0 |\n", ""), N)[2]), 1)
+case("古い表があっても、重みから作り直せる", al.decide(N, TB.replace("| a | 3 |", "| a | 0 |"), {}, 40, True)[0]["a"], ("haiku", "high"))
+keep = json.dumps({"key": al.key_of(N, W, 9), "pick": {n: al.name_of(k) for n, k in TP.items()}}, ensure_ascii=False)
+noisy = {("a", "opus", "high"): (50, 5000)}
+case("前に決めたものは、記録で見込みが動いても変えない", al.settle(N, W, noisy, 9, keep)[0], TP)
+case("前に決めたものがなければ、計算する", al.settle(N, W, noisy, 9, None)[0] != TP, True)
+case("重みが変われば、決め直す", al.held(keep, N, W.replace("| 3 |", "| 2 |"), 9), None)
+case("枠が変われば、決め直す", al.held(keep, N, W, 10), None)
+case("顔ぶれが変われば、決め直す", al.held(keep, N + ["d"], W, 9), None)
+case("壊れた記録は使わない", [al.held(x, N, W, 9) for x in ("", "{", "[]", None, '{"pick": 1}')], [None] * 5)
+
+# 反復ごとの表（検討 8）
+D8 = lambda h: al.when(f"2026-12-18T{h:02d}:00:00Z")  # noqa: E731
+its = [{"number": 9, "title": "【youken】反復 1：動く（#7）", "body": "", "created": D8(2), "closed": D8(5)},
+       {"number": 12, "title": "【youken】反復 2：足す", "body": "作りたいもの #7", "created": D8(6), "closed": D8(8)},
+       {"number": 13, "title": "【youken】反復 1：別のもの（#70）", "body": "", "created": D8(1), "closed": D8(2)}]
+case("段階の区切り", [(n, b.hour) for n, _, b in al.stages(its, 7)[:3]], [("計画（反復 1 の前）", 2), ("反復 1", 5), ("反復 2（計画から）", 8)])
+case("閉じていない反復のあとの段階はない", [n for n, *_ in al.stages([dict(its[0], closed=None)], 7)], ["計画（反復 1 の前）", "反復 1"])
+use8 = lambda run, h, a, p, g=7: json.dumps({"run_id": run, "time": f"2026-12-18T{h:02d}:30:00Z", "goal": g, "agent": a, "points": p, "active": 10})  # noqa: E731
+u8 = ["\n".join([use8("1", 1, "a", 5), use8("2", 4, "a", 7), use8("2", 4, "b", 3), use8("3", 5, "a", 11), use8("4", 9, "b", 2), use8("5", 4, "a", 99, 8)])]
+t8 = al.by_stage(u8, 7, its, [(D8(3), "【b】反対"), (D8(4), "【b】賛成"), (D8(7), "【a】反対への応え")], 40)
+case("反復ごとの点・時間・立場", ("| 反復 1 | 1 | 10 | 10 | 2 | 1 |" in t8, "| 反復 2（計画から） | 1 | 10 | 11 | 0 | 0 |" in t8, "| a | 5 | 7 | 11 | 0 |" in t8), (True, True, True))
+case("部隊の見込みと並べる", ("合計 28 点／部隊の見込み 40 点" in t8, "部隊の見込みはない" in al.by_stage(u8, 7, its, [])), (True, True))
+case("反復がなければ出さない", al.by_stage(u8, 7, [], []), "")
 
 # 定義の書き換え
 D = "---\nname: a\nmodel: sonnet\neffort: high\nisolation: worktree\n---\n\n# 本文\nmodel: そのまま\n"

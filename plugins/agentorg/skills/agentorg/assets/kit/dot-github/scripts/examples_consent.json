@@ -1,0 +1,2411 @@
+{
+ "about": "立場の数え方の例。test_todo.py と、可視化ツールの carry.test.js の両方がこれを読む（数え方がずれないように）。出した者は jissou",
+ "agents": [
+  "chousei",
+  "hantai",
+  "jissou",
+  "kaizen",
+  "kiroku",
+  "riyousha",
+  "seika",
+  "shugo",
+  "test",
+  "youken"
+ ],
+ "title": "【jissou】実装",
+ "cases": [
+  {
+   "name": "直しがなく、全員が賛成",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [],
+   "state": "マージできる"
+  },
+  {
+   "name": "30 行の直しで、3 体が見直した",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 30,
+       "patch": "+x"
+      }
+     ],
+     "blob": "2"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [
+    "chousei",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo"
+   ],
+   "state": "マージできる"
+  },
+  {
+   "name": "31 行の直し",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 31,
+       "patch": "+x"
+      }
+     ],
+     "blob": "2"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [],
+   "state": "検討待ち"
+  },
+  {
+   "name": "30 行の直しで、3 体がまだ",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 30,
+       "patch": "+x"
+      }
+     ],
+     "blob": "2"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [
+    "chousei",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo"
+   ],
+   "state": "検討待ち"
+  },
+  {
+   "name": "2 回の直しは、合わせて数える",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 20,
+       "patch": "+x"
+      }
+     ],
+     "blob": "2"
+    },
+    {
+     "sha": "c",
+     "at": "2026-12-18T05:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 11,
+       "patch": "+x"
+      }
+     ],
+     "blob": "3"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T06:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T06:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T06:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [],
+   "state": "検討待ち"
+  },
+  {
+   "name": "1 回目の直しのあとに書いた者は、そのあとの分だけ数える",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 20,
+       "patch": "+x"
+      }
+     ],
+     "blob": "2"
+    },
+    {
+     "sha": "c",
+     "at": "2026-12-18T05:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 11,
+       "patch": "+x"
+      }
+     ],
+     "blob": "3"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T06:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T06:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T06:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [
+    "kiroku"
+   ],
+   "state": "検討待ち"
+  },
+  {
+   "name": "反対していた者は見直す",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 3,
+       "patch": "+x"
+      }
+     ],
+     "blob": "2"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T02:30:00Z",
+     "【kaizen】反対"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [
+    "chousei",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo"
+   ],
+   "state": "検討待ち"
+  },
+  {
+   "name": "受け入れ条件の行を変える直し",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "docs/requirements/1-a.md",
+       "changes": 2,
+       "patch": "@@ -1 +1 @@\n-- A1 古い\n+- A1 新しい"
+      }
+     ],
+     "blob": "2"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [],
+   "state": "検討待ち"
+  },
+  {
+   "name": "条件を変えない要件の直し",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "docs/requirements/1-a.md",
+       "changes": 2,
+       "patch": "@@ -9 +9 @@\n+- 反復 1 の結果"
+      }
+     ],
+     "blob": "2"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [
+    "chousei",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo"
+   ],
+   "state": "マージできる"
+  },
+  {
+   "name": "中身の見えない直し",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.png",
+       "changes": 0
+      }
+     ],
+     "blob": "2"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [],
+   "state": "検討待ち"
+  },
+  {
+   "name": "取り込んだだけのコミット",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "a",
+      "d"
+     ],
+     "files": [
+      {
+       "filename": "x",
+       "changes": 900,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [],
+   "state": "マージできる"
+  },
+  {
+   "name": "取り込んで中身が変わったコミット",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "a",
+      "d"
+     ],
+     "files": [
+      {
+       "filename": "x",
+       "changes": 2,
+       "patch": "+x"
+      }
+     ],
+     "blob": "2"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [],
+   "state": "検討待ち"
+  },
+  {
+   "name": "小さな直しのあとに取り込んだ",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 5,
+       "patch": "+x"
+      }
+     ],
+     "blob": "2"
+    },
+    {
+     "sha": "c",
+     "at": "2026-12-18T04:00:00Z",
+     "parents": [
+      "b",
+      "d"
+     ],
+     "files": [
+      {
+       "filename": "x",
+       "changes": 900,
+       "patch": "+x"
+      }
+     ],
+     "blob": "2"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T05:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T05:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T05:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [
+    "chousei",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo"
+   ],
+   "state": "マージできる"
+  },
+  {
+   "name": "全員で見ると書かれた",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 5,
+       "patch": "+x"
+      }
+     ],
+     "blob": "2"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T02:30:00Z",
+     "【shugo】全員で見る"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [],
+   "state": "検討待ち"
+  },
+  {
+   "name": "前の立場がすべて意見なし",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 5,
+       "patch": "+x"
+      }
+     ],
+     "blob": "2"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】意見なし"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】意見なし"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】意見なし"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】意見なし"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】意見なし"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】意見なし"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】意見なし"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】意見なし"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】意見なし"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【test】意見なし"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【hantai】意見なし"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【youken】意見なし"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [
+    "chousei",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo"
+   ],
+   "state": "賛成なし"
+  },
+  {
+   "name": "前の賛成は、そのまま賛成に数える",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 5,
+       "patch": "+x"
+      }
+     ],
+     "blob": "2"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【test】意見なし"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【hantai】意見なし"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【youken】意見なし"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [
+    "chousei",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo"
+   ],
+   "state": "マージできる"
+  },
+  {
+   "name": "小さな直しのあとの新しい反対",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 5,
+       "patch": "+x"
+      }
+     ],
+     "blob": "2"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T04:30:00Z",
+     "【kiroku】反対"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [
+    "chousei",
+    "kaizen",
+    "riyousha",
+    "seika",
+    "shugo"
+   ],
+   "state": "反対あり"
+  },
+  {
+   "name": "テストだけのPRでも、反対していた者は見直す",
+   "files": [
+    {
+     "filename": "tests/a.js",
+     "changes": 5,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 50,
+       "patch": "+x"
+      }
+     ],
+     "blob": "2"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T02:30:00Z",
+     "【kaizen】反対"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "hantai",
+    "kaizen",
+    "test",
+    "youken"
+   ],
+   "kept": [],
+   "state": "検討待ち"
+  },
+  {
+   "name": "テストだけのPRは 3 体",
+   "files": [
+    {
+     "filename": "tests/a.js",
+     "changes": 5,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "hantai",
+    "test",
+    "youken"
+   ],
+   "kept": [],
+   "state": "マージできる"
+  },
+  {
+   "name": "まだ直すと書いた",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T03:00:00Z",
+     "【jissou】途中：\nしたこと：半分\nまだ直す"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [],
+   "state": "続きを待つ"
+  },
+  {
+   "name": "まだ直すと書き、立場はまだだれも書いていない",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T03:00:00Z",
+     "【jissou】途中：\nしたこと：半分\nまだ直す"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [],
+   "state": "続きを待つ"
+  },
+  {
+   "name": "まだ直すのあとにコミットした",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    },
+    {
+     "sha": "b",
+     "at": "2026-12-18T03:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 5,
+       "patch": "+x"
+      }
+     ],
+     "blob": "2"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T02:30:00Z",
+     "【jissou】途中：\nまだ直す"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【youken】賛成"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [
+    "chousei",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo"
+   ],
+   "state": "マージできる"
+  },
+  {
+   "name": "まだ直すのあとに書いた",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T03:00:00Z",
+     "【jissou】途中：\n- まだ直す"
+    ],
+    [
+     "2026-12-18T04:00:00Z",
+     "【jissou】直し終えた"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [],
+   "state": "マージできる"
+  },
+  {
+   "name": "「まだ直す所はない」は、続きを待たない",
+   "files": [
+    {
+     "filename": "app/a.js",
+     "changes": 200,
+     "patch": "+x"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "a",
+     "at": "2026-12-18T01:00:00Z",
+     "parents": [
+      "p"
+     ],
+     "files": [
+      {
+       "filename": "app/a.js",
+       "changes": 200,
+       "patch": "+x"
+      }
+     ],
+     "blob": "1"
+    }
+   ],
+   "said": [
+    [
+     "2026-12-18T02:00:00Z",
+     "【chousei】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【hantai】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kaizen】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【kiroku】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【riyousha】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【seika】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【shugo】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【test】賛成"
+    ],
+    [
+     "2026-12-18T02:00:00Z",
+     "【youken】賛成"
+    ],
+    [
+     "2026-12-18T03:00:00Z",
+     "【jissou】途中：\nまだ直す所はない"
+    ]
+   ],
+   "need": [
+    "chousei",
+    "hantai",
+    "kaizen",
+    "kiroku",
+    "riyousha",
+    "seika",
+    "shugo",
+    "test",
+    "youken"
+   ],
+   "kept": [],
+   "state": "マージできる"
+  }
+ ]
+}

@@ -51,6 +51,8 @@ export function rawAt(raw, t) {
       comments: keep(d.comments || []),
       reviews: keep(d.reviews || [], 'submitted_at'),
       commits: (d.commits || []).filter((c) => upTo(c.commit?.committer?.date, t)),
+      files: d.files,
+      carry: d.carry,
     }
   }
   const runs = raw.runs?.workflow_runs
@@ -70,5 +72,7 @@ export function rawAt(raw, t) {
     developPRs: raw.developPRs.filter((p) => upTo(p.created_at, t)),
     prs,
     runs,
+    iterations: keep(raw.iterations || []).map((i) => (upTo(i.closed_at, t) ? i : { ...i, closed_at: null })),
+    estimates: Object.fromEntries(Object.entries(raw.estimates || {}).map(([n, rows]) => [n, keep(rows, 'at')])),
   }
 }

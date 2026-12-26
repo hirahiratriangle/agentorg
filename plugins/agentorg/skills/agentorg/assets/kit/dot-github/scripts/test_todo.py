@@ -247,6 +247,93 @@ M = pr(21, "【a】作る", [(T(2), "【b】賛成"), (T(2), "【c】賛成")], 
 case("取り込んだだけのコミットなら、前の立場を数える", [x[:6] for x in todo.compute(N, [dict(M, stance_from=T(1))], NOW)[0]["a"]], ["マージできる"])
 case("中身が変わったら、立場を求め直す", [x[:5] for x in todo.compute(N, [dict(M, stance_from=T(3))], NOW)[0]["b"]], ["立場を表す"])
 
+# 立ち止まる（第6条13）
+H = dict(app, said=[(T(4), "【hantai】反対"), (T(5), "【kaizen】立ち止まる：同じ根の直しが続いている")])
+H2 = dict(H, said=H["said"] + [(T(7), "【jissou】進め方：作り方を変える")])
+heads = lambda items, prev, **k: todo.compute(A, items, NOW, prev, **k)[0]  # noqa: E731
+case("立ち止まる：ほかの者が意見を書く往復", len(who(heads([H], T(3)), "直し方の意見を書く")), 9)
+case("立ち止まる：往復のあと、担当が決める", (who(heads([H], T(6)), "進め方を決める"), who(heads([H], T(6)), "直し方の意見を書く")), (["jissou"], []))
+case("立ち止まる：そのあいだ、立場を求めない", who(heads([H], T(6)), "立場を表す"), [])
+case("進め方が決まれば、もとに戻る", (who(heads([H2], T(8)), "進め方を決める"), len(who(heads([H2], T(8)), "立場を表す"))), ([], 8))
+case("閉じたものは出さない", who(heads([dict(H, state="closed")], T(6)), "進め方を決める"), [])
+case("Issue では、立てた者か、人間の Issue なら youken が決める",
+     [who(heads([issue(71, t, [(T(5), "【test】立ち止まる：x")])], T(6)), "進め方を決める") for t in ("【seika】課題", "作るもの")], [["seika"], ["youken"]])
+case("だれも書かなくても、決めるまで往復が続く", [todo.pending([H], s) for s in ([T(4)], [T(4), T(6)], [T(6), T(7)])], [1, 1, 0])
+
+# 見立て（第6条14）
+E1 = (T(2), "【youken】見立て：\n- 力を入れる所：勝ち負け\n- 使う量の見込み：500 点")
+gl = lambda *said: issue(80, "作るもの", [(T(0), "目的"), *said])  # noqa: E731
+line80 = lambda used, *said: [x for x in todo.compute(A, [gl(*said)], NOW, T(9), used)[1] if x.startswith("使った量")]  # noqa: E731
+over = lambda *said: heads([gl(E1, *said)], T(9), used={80: 501})  # noqa: E731
+V = (T(3), "【kaizen】見立ての見直し：直しが多い")
+case("見立てがなければ、計画の前に書く", who(duty([goal]), "見立てを書く"), ["youken"])
+case("見立てがあれば出さない", who(duty([dict(goal, said=goal["said"] + [E1])]), "見立てを書く"), [])
+case("使った量と見込みを並べる", line80({80: 120.4}, E1), ["使った量：#80 は 120 点／見込み 500 点"])
+case("見立てがないことを出す", line80({80: 120.4}), ["使った量：#80 は 120 点（見立てはまだない）"])
+case("点の読めない見立て", line80({80: 9}, (T(2), "【youken】見立て：小さく")), ["使った量：#80 は 9 点／見込み 読めない"])
+case("超えたら、比べる", (who(over(), "見立てと実際を比べる"), who(over(), "見立てを決め直す")), (["kaizen"], []))
+case("比べたら、決め直す", (who(over(V), "見立てと実際を比べる"), who(over(V), "見立てを決め直す")), ([], ["youken"]))
+NEW = over(V, (T(4), "【youken】見立て：続ける。見込み 900 点"))
+case("新しい見立てを書けば、終わる", [x for n in A for x in NEW[n] if "見立て" in x], [])
+case("超えていなければ出さない", [x for n in A for x in heads([gl(E1)], T(9), used={80: 500})[n]], [])
+case("書かれた次の往復に、ほかの 9 体が一度読む", [len(who(heads([gl(E1)], T(h)), "見立てを読む")) for h in (1, 3)], [9, 0])
+with tempfile.TemporaryDirectory() as d:
+    os.makedirs(os.path.join(d, "usage"))
+    with open(os.path.join(d, "usage", "a.jsonl"), "w", encoding="utf-8") as f:
+        f.write('{"goal": 5, "points": 1.5}\n{"goal": null, "points": 9}\n壊れた行\n{"goal": 5, "points": 2}\n')
+    case("使った量を制作ごとに足す", (todo.used_of(d), todo.used_of("")), ({5: 3.5}, {}))
+case("この版の test が通ったことを出す", any("test は通っている（abc1234）" in x for x in todo.compute(A, [dict(app, test="通った", head="abc1234ff")], NOW)[1]), True)
+
+# 立場の数え方の例（可視化ツールの carry.test.js と同じもの）。GitHub の答えだけを偽物にして、読むところから数えるところまでを通す
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples_consent.json"), encoding="utf-8") as f:
+    EX = json.load(f)
+
+
+def fake(c):
+    by = {x["sha"]: x for x in c["commits"]}
+
+    def gh(path):
+        what = path.split("/", 3)[3]  # repos/持ち主/名前/…
+        sha = what.split("?")[0].split("...")[-1].split("/")[-1]
+        if what.startswith("commits/"):
+            return {"sha": sha, "parents": [{"sha": p} for p in by[sha]["parents"]], "files": by[sha]["files"]}
+        if what.startswith("compare/"):
+            return {"files": [{"filename": "app/a.js"}]}
+        return {"tree": [{"path": "app/a.js", "mode": "100644", "sha": by[sha]["blob"]}]}
+    return gh
+
+
+real = todo.gh
+for c in EX["cases"]:
+    commits = [(todo.when(x["at"]), x["sha"]) for x in c["commits"]]
+    it = dict(pr(70, EX["title"], [(todo.when(t), b) for t, b in c["said"]], todo.when(c["commits"][-1]["at"])), files=c["files"], body="", waits=[], test="通った")
+    todo.gh = fake(c)
+    try:
+        it["stance_from"] = todo.settled("o/r", it, commits)
+        it["carried"] = todo.carried("o/r", it, commits)
+    finally:
+        todo.gh = real
+    td = todo.compute(EX["agents"], [it], NOW)[0]
+    now = todo.stances(it["said"], EX["agents"], todo.stance_from(it))
+    st = todo.standing(it, EX["agents"])
+    need = todo.reviewers_of(EX["agents"], it)
+    state = ("続きを待つ" if todo.unfinished(it) else "反対あり" if "反対" in st.values() else "検討待ち" if any(n not in st for n in need)
+             else "マージできる" if any(x.startswith("マージできる") for x in td["jissou"]) else "賛成なし")
+    case("例：" + c["name"], (sorted(need), sorted(n for n in it["carried"] if n not in now), state), (c["need"], c["kept"], c["state"]))
+    asked = sorted(n for n in EX["agents"] if any(x.startswith("立場を表す") for x in td[n]))
+    case("例（求める相手）：" + c["name"], asked, [] if state == "続きを待つ" else sorted(n for n in need if n not in st))
+
+# main へのPRでは、小さな直しでも、前の立場を数えない（第6条8）
+c = next(x for x in EX["cases"] if x["kept"])
+cs = [(todo.when(x["at"]), x["sha"]) for x in c["commits"]]
+todo.gh = fake(c)
+kept = [bool(todo.carried("o/r", pr(70, EX["title"], [(todo.when(t), b) for t, b in c["said"]], cs[-1][0], base=b), cs)) for b in ("develop", "main")]
+todo.gh = real
+case("main へのPRでは、前の立場を数えない", kept, [True, False])
+S3 = [(T(4), 3)]
+case("続きを待つPRと、立ち止まっているPRは、進まないPRに数えない",
+     [stuck(dict(waited, said=x), S3) for x in ([], [(T(2), "【test】途中：\nまだ直す")], [(T(2), "【hantai】立ち止まる：x")])], [["chousei"], [], []])
+
 print(f"{ok + len(ng)}件中 {ok}件が想定どおり")
 for x in ng:
     print("NG", x)

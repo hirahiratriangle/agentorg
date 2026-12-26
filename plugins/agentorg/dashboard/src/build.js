@@ -63,7 +63,7 @@ export function build(raw, { days, asOf }) {
       ...cs.map((c) => ({ at: c.created_at, login: c.user?.login, body: c.body })),
       ...rs.map((r) => ({ at: r.submitted_at, login: r.user?.login, body: r.body })),
     ]
-    const dates = commits.map((c) => c.commit?.committer?.date)
+    const dates = commits.map((c) => ({ at: c.commit?.committer?.date, ...raw.prs[pr.number]?.carry?.[c.sha] }))
     return { pr, labels: pr.labels.map((l) => l.name), reviews: rs, ...consentOf(pr, said, dates, names, files, merged) }
   })
 
@@ -120,6 +120,9 @@ export function build(raw, { days, asOf }) {
     guard: guard.filter((g) => Date.parse(g.time) >= sinceMs && Date.parse(g.time) <= asOfMs).sort((a, b) => Date.parse(b.time) - Date.parse(a.time)),
     // 使った量（1.19.0 から。前の録画にはない）
     usage: usageRows(raw.usage || [], asOfMs),
+    // 反復ごとの表に使う（1.25.0 から。前の録画にはない）
+    iterations: raw.iterations || [],
+    estimates: raw.estimates || {},
     events,
     consents,
     wants,

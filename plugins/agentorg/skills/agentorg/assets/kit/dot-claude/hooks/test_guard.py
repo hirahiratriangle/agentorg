@@ -82,9 +82,23 @@ PRS = {
     33: {"title": "【jissou】実装", "author": A, "commits": c3("s1", "s3", "s2"), "comments": all9(T), "reviews": [], "baseRefName": "develop"},
     34: {"title": "【jissou】実装", "author": A, "commits": c3("s1", "s2"), "comments": all9(T, hantai="反対"), "reviews": [], "baseRefName": "develop"},
 }
+# 小さな直し（第6条6）：立場のあと（T より後）のコミットの大きさ。k30＝30 行、k31＝31 行、kreq＝受け入れ条件の行、kbig＝中身が見えない
+def fixed(oid, comments): return {"title": "【jissou】実装", "author": A, "commits": [{"committedDate": "2026-12-16T01:00:00Z", "oid": "k0"},
+                                  {"committedDate": "2026-12-16T03:00:00Z", "oid": oid}], "comments": comments, "reviews": [], "baseRefName": "develop"}
+T4 = "2026-12-16T04:00:00Z"
+PRS.update({
+    40: fixed("k30", all9(T) + few(T4)), 41: fixed("k31", all9(T) + few(T4)), 42: fixed("kreq", all9(T) + few(T4)), 43: fixed("kbig", all9(T) + few(T4)),
+    44: fixed("k30", all9(T) + few(T4, skip=("test",))), 45: fixed("k30", all9(T, kaizen="反対") + few(T4)),
+    46: fixed("k30", all9(T, kaizen="反対") + few(T4) + [say(T4, "【kaizen】賛成")]), 47: fixed("k30", all9(T) + few(T4) + [say(T4, "【kiroku】反対")]),
+    48: fixed("k30", all9(T, skip=("kiroku",)) + few(T4)), 49: fixed("k30", all9(T) + few(T4) + [say(T4, "【shugo】全員で見る")]),
+    50: fixed("knone", all9(T) + few(T4)), 51: fixed("k31", few(T) + [say(T, "【kaizen】反対")] + few(T4)),
+})
+COMMITS = {"k30": [("app/a.js", "+x", 30)], "k31": [("app/a.js", "+x", 20), ("app/b.js", "+x", 11)],
+           "kreq": [("docs/requirements/1-a.md", "@@ -1 +1 @@\n-- A1 古い\n+- A1 新しい", 2)], "kbig": [("app/a.png", None, 0)]}
 BLOBS = {"s1": "b1", "s2": "b1", "s3": "b2"}
 REQ = "docs/requirements/1-a.md"
 PATCHES = {
+    51: [("tests/a.test.js", "+x")],
     20: [("tests/a.test.js", "+x"), ("docs/backlog/1.md", "+| A1 | 1 | 1 | 済 |")], 21: [("tests/a.test.js", "+x"), ("app/app.js", "+x")],
     22: [("tests/a.test.js", "+x")], 23: [("tests/a.test.js", "+x")], 24: [("tests/a.test.js", "+x")],
     27: [(REQ, "@@ -1 +1 @@\n-- A1（R1）古い\n+- A1（R1）新しい")], 28: [(REQ, "@@ -9 +9 @@\n+## 確かめの記録\n+- 反復 1 の結果")],
@@ -107,9 +121,14 @@ with open(os.path.join(BIN, "gh"), "w") as f:
     for o, b in BLOBS.items():
         cases += f"*'/compare/develop...{o}') echo '{{\"files\": [{{\"filename\": \"app/a.js\"}}]}}';; "
         cases += f"*'/git/trees/{o}?recursive=1') echo '{{\"tree\": [{{\"path\": \"app/a.js\", \"mode\": \"100644\", \"sha\": \"{b}\"}}]}}';; "
+    for o, fs in COMMITS.items():
+        cp = os.path.join(BIN, f"commit{o}.json")
+        with open(cp, "w", encoding="utf-8") as g:
+            json.dump({"sha": o, "parents": [{"sha": "k0"}], "files": [{"filename": a, "patch": b, "changes": c} for a, b, c in fs]}, g, ensure_ascii=False)
+        cases += f"*'/commits/{o}') cat {cp};; "
     f.write("#!/bin/bash\ncase \"$*\" in " + cases +
             "'pr view 1 '*|'pr view 3 '*) echo main;; 'pr view 5 '*) echo agent/youken/kit;; 'pr view 6 '*) echo records;; "
-            "*issues/1\\ *|*issues/5\\ *|*issues/[89]\\ *|*issues/1[0-8]\\ *|*issues/2[0-9]\\ *|*issues/3[0-9]\\ *) echo MEMBER;; *issues/2\\ *) echo NONE;; *issues/4\\ *) echo COLLABORATOR;; *) exit 1;; esac\n")
+            "*issues/1\\ *|*issues/5\\ *|*issues/[89]\\ *|*issues/1[0-8]\\ *|*issues/2[0-9]\\ *|*issues/3[0-9]\\ *|*issues/[45][0-9]\\ *) echo MEMBER;; *issues/2\\ *) echo NONE;; *issues/4\\ *) echo COLLABORATOR;; *) exit 1;; esac\n")
 os.chmod(os.path.join(BIN, "gh"), 0o755)
 env=dict(os.environ,CLAUDE_PROJECT_DIR=P,PATH=BIN+":"+os.environ["PATH"])
 def bash(c,cwd=P): return {"agent_id":"a","agent_type":"jissou","tool_name":"Bash","cwd":cwd,"tool_input":{"command":c}}
@@ -127,6 +146,7 @@ C=[
 ("バックログの確かめの結果を保護されたファイルに書く",bash('python3 .github/scripts/backlog.py 3 > .github/scripts/records.py'),2),
 ("ほかの仕組みの道具は動かせないまま",bash('python3 .github/scripts/records.py count --records x'),2),
 ("割り当てと使った量を見る",bash('python3 .github/scripts/allocate.py show'),0),
+("書いた重みから、割り当ての表を出す",bash('python3 .github/scripts/allocate.py show --models docs/backlog/models.md'),0),
 ("割り当ての書き方を確かめる",bash('python3 .github/scripts/allocate.py check'),0),
 ("活動の表を出す",bash('python3 .github/scripts/allocate.py report --goal 7'),0),
 ("使った量の記録を作り直す",bash('python3 .github/scripts/allocate.py rebuild --records x --runs y'),2),
@@ -316,6 +336,19 @@ C=[
 ("中身を比べられなければ、立場を書き直す",bash("gh pr merge 32 --squash"),2),
 ("変えて戻したあとは、立場を書き直す",bash("gh pr merge 33 --squash"),2),
 ("中身が同じでも、前の反対は残る",bash("gh pr merge 34 --squash"),2),
+# 1.25.0 小さな直しのあとは、前の立場をそのまま数える（必ず見直す 3 体と、反対していた者を除く）
+("30 行の直しは、3体が見直せばマージ",bash("gh pr merge 40 --squash"),0),
+("31 行の直しは、全員が書き直す",bash("gh pr merge 41 --squash"),2),
+("受け入れ条件の行を変える直しは、小さくても全員が書き直す",bash("gh pr merge 42 --squash"),2),
+("中身の見えない直しは、全員が書き直す",bash("gh pr merge 43 --squash"),2),
+("小さな直しでも、必ず見直す 3 体がそろわなければ止まる",bash("gh pr merge 44 --squash"),2),
+("小さな直しでも、反対していた者が見直すまで止まる",bash("gh pr merge 45 --squash"),2),
+("反対していた者が賛成に変えればマージ",bash("gh pr merge 46 --squash"),0),
+("小さな直しのあとの、新しい反対で止まる",bash("gh pr merge 47 --squash"),2),
+("前に立場を書いていない者は、小さな直しでも書く",bash("gh pr merge 48 --squash"),2),
+("「全員で見る」と書かれていれば、小さな直しでも全員が書き直す",bash("gh pr merge 49 --squash"),2),
+("直しの大きさを確かめられなければ、全員が書き直す",bash("gh pr merge 50 --squash"),2),
+("3体で見るPRでも、反対していた者が見直すまで止まる",bash("gh pr merge 51 --squash"),2),
 ("もとのPRがマージ済みのPR",bash("gh pr merge 26 --squash"),0),
 ("受け入れ条件の文を変えるPRは、3体だけではマージしない",bash("gh pr merge 27 --squash"),2),
 ("受け入れ条件を変えない要件の書き足しは、3体の立場でマージ",bash("gh pr merge 28 --squash"),0),

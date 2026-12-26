@@ -4,7 +4,93 @@ import { createHash } from "node:crypto";
 import { existsSync, statSync, readdirSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { gzipSync } from "node:zlib";
+const TAG = /^\s*【([^】：:]+)】/;
+const STANCE = /^\s*【([^】]+)】\s*(賛成|反対|意見なし)(?=$|[\s。．.、,，：:！!（(「]|です|とします|に改め)/;
+function speakerOf(text, agents) {
+  const m = TAG.exec(text || "");
+  return m && agents.includes(m[1].trim()) ? m[1].trim() : null;
+}
+function stanceOf(text) {
+  const m = STANCE.exec(text || "");
+  return m ? { name: m[1].trim(), stance: m[2] } : null;
+}
+const CRITERIA = /^[+-](?:\s*[-*]\s+[ABDR]\d+(?!\d)|[ \t　]+\S|#+.*受け入れ条件)/;
+function parseJsonl(text) {
+  const out = [];
+  for (const line of (text || "").split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      out.push(JSON.parse(line));
+    } catch {
+    }
+  }
+  return out;
+}
+const MODELS = ["haiku", "sonnet", "opus"];
+const COUNTS = ["runs", "minutes", "tools", "writes", "points"];
+function usageRows(texts, asOfMs) {
+  return texts.flatMap((t) => parseJsonl(t)).filter((r) => MODELS.includes(r.model) && Date.parse(r.time) <= asOfMs).map((r) => ({ ...r, goal: Number(r.goal) || 0, ...Object.fromEntries(COUNTS.map((k) => [k, Number(r[k]) || 0])) }));
+}
 const RAW_VERSION = 1;
+const timeOf = (c) => Date.parse(c.commit?.committer?.date);
+async function sizeOf(commit, same) {
+  const parents = commit?.parents || [];
+  if (parents.length > 1) return await same(parents[0].sha, commit.sha) ? 0 : null;
+  const files = commit?.files;
+  if (!files?.length || files.length >= 100) return null;
+  if (files.some((f) => !f.patch)) return null;
+  if (files.some((f) => f.filename.startsWith("docs/requirements/") && f.patch.split("\n").some((l) => CRITERIA.test(l)))) return null;
+  return files.reduce((a, f) => a + (f.changes || 0), 0);
+}
+function sameBy(get, base) {
+  const seen = /* @__PURE__ */ new Map();
+  const read = (sha) => {
+    if (!seen.has(sha)) {
+      seen.set(sha, (async () => {
+        const [diff, tree] = await Promise.all([
+          get(`/compare/${base}...${sha}`, { optional: true }),
+          get(`/git/trees/${sha}?recursive=1`, { optional: true })
+        ]);
+        if (!diff?.files || diff.files.length >= 300 || !tree?.tree?.length || tree.truncated) return null;
+        return {
+          changed: diff.files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)),
+          blobs: new Map(tree.tree.map((x) => [x.path, `${x.mode} ${x.sha}`]))
+        };
+      })());
+    }
+    return seen.get(sha);
+  };
+  return async (a, b) => {
+    const [x, y] = await Promise.all([read(a), read(b)]);
+    return Boolean(x && y) && [...x.changed, ...y.changed].every((f) => x.blobs.get(f) === y.blobs.get(f));
+  };
+}
+async function carryOf(get, pr, said, commits, agents) {
+  const list2 = commits.filter((c) => !Number.isNaN(timeOf(c))).sort((a, b) => timeOf(a) - timeOf(b));
+  if (list2.length < 2) return {};
+  const proposer = speakerOf(pr.title, agents);
+  const last = {};
+  for (const s of said) {
+    const m = s.login === pr.user?.login ? stanceOf(s.body) : null;
+    const t = Date.parse(s.at);
+    if (m && m.name !== proposer && agents.includes(m.name) && !(last[m.name] > t)) last[m.name] = t;
+  }
+  const old = Object.values(last).filter((t) => t <= timeOf(list2[list2.length - 1]));
+  if (!old.length) return {};
+  const from = Math.min(...old);
+  const same = sameBy(get, pr.base?.ref || "develop");
+  const out = {};
+  await Promise.all(
+    list2.map(async (c, i) => {
+      if (timeOf(c) < from) return;
+      const detail = await get(`/commits/${c.sha}`, { optional: true });
+      out[c.sha] = { size: await sizeOf(detail, same), same: i > 0 && await same(list2[i - 1].sha, c.sha) };
+    })
+  );
+  return out;
+}
+const ITERATION = /^\s*【youken】\s*反復/;
+const ESTIMATE = /^\s*【youken】\s*見立て[：:]/;
 async function list(get, path, pages = 5) {
   const out = [];
   const sep = path.includes("?") ? "&" : "?";
@@ -56,8 +142,23 @@ async function fetchRaw(get, days, now = /* @__PURE__ */ new Date()) {
         // だれが見るか（3体か全員か）に使う
         list(get, `/pulls/${pr.number}/files`, 1)
       ]);
-      prs[pr.number] = { comments: cs, reviews: rs, commits, files };
+      const said = [
+        ...cs.map((c) => ({ at: c.created_at, login: c.user?.login, body: c.body })),
+        ...rs.map((r) => ({ at: r.submitted_at, login: r.user?.login, body: r.body }))
+      ];
+      const carry = await carryOf(get, pr, said, commits, agentFiles.map((a) => a.name));
+      prs[pr.number] = { comments: cs, reviews: rs, commits, files, carry };
     })
+  );
+  const goals = [...new Set(usageRows(usage, Infinity).map((r) => r.goal))].filter(Boolean).sort((a, b) => b - a).slice(0, 10);
+  const iterations = goals.length ? (await list(get, "/issues?state=all&sort=created&direction=asc", 10)).filter((i) => !i.pull_request && ITERATION.test(i.title)).map(({ number, title, body, created_at, closed_at }) => ({ number, title, body, created_at, closed_at })) : [];
+  const estimates = Object.fromEntries(
+    await Promise.all(
+      goals.map(async (n) => {
+        const cs = await get(`/issues/${n}/comments?per_page=100`, { optional: true }) || [];
+        return [n, cs.filter((c) => ESTIMATE.test(c.body || "")).map((c) => ({ at: c.created_at, body: c.body }))];
+      })
+    )
   );
   return {
     version: RAW_VERSION,
@@ -75,7 +176,9 @@ async function fetchRaw(get, days, now = /* @__PURE__ */ new Date()) {
     comments,
     reviewComments,
     developPRs,
-    prs
+    prs,
+    iterations,
+    estimates
   };
 }
 function localRecords(records, path, raw) {

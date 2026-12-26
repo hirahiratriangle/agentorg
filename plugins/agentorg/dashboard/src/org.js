@@ -35,7 +35,7 @@ export function stanceOf(text) {
 
 // だれが見るか（一式の .github/scripts/reviewers.py と同じ決まり。変えるときは両方）
 const LIGHT = ['test', 'hantai', 'youken', 'seika', 'shugo']
-const CRITERIA = /^[+-](?:\s*[-*]\s+[ABDR]\d+(?!\d)|[ \t　]+\S|#+.*受け入れ条件)/
+export const CRITERIA = /^[+-](?:\s*[-*]\s+[ABDR]\d+(?!\d)|[ \t　]+\S|#+.*受け入れ条件)/
 
 /** テストだけ・受け入れ条件などを変えない文書だけのPRか（3体で見てよいか） */
 export function isLight(files) {
@@ -48,28 +48,44 @@ export function isLight(files) {
   })
 }
 
+const saysAll = (bodies, agents = null) =>
+  bodies.some((b) => {
+    const n = /^\s*【([a-z]+)】\s*全員で見る/.exec(b || '')?.[1]
+    return Boolean(n) && (!agents || agents.includes(n))
+  })
+
 function reviewersOf(others, files, bodies, agents) {
-  if (!isLight(files)) return others
-  if (bodies.some((b) => agents.includes(/^\s*【([a-z]+)】\s*全員で見る/.exec(b || '')?.[1]))) return others
+  if (!isLight(files) || saysAll(bodies, agents)) return [...others]
   const few = LIGHT.filter((n) => others.includes(n)).slice(0, 3)
-  return few.length === 3 ? few : others
+  return few.length === 3 ? few : [...others]
 }
 
 /** 本文の「もとのPR：#33」の番号 */
 export const basesOf = (body) => [...(body || '').matchAll(/もとのPR[：:]\s*((?:#\d+[、,\s]*)+)/g)].flatMap((m) => [...m[1].matchAll(/#(\d+)/g)].map((x) => Number(x[1])))
 
+// 小さな直しのあとも、前の立場をそのまま数えてよい行数（reviewers.py の SMALL）
+const SMALL = 30
+// 出した者の途中の報告にある「まだ直す」（todo.py の PAUSE・MORE）
+const PAUSE = /^\s*【[a-z]+】\s*途中[：:]/
+const MORE = /(?:^[\s\-・*]*|途中[：:]\s*)まだ直す(?=$|[\s。：:（(])/m
+
 /**
  * develop へのPRの合意（憲法第6条6・guard.py の check_merge_consent と同じ数え方）。
  * pr: { title, user: { login } }
  * said: [{ at, login, body }]（PRへのコメントとレビュー）
- * commitDates: 各コミットの日時
+ * commits: 各コミットの日時か、{ at, same, size }（carry.js の carryOf。なければ、前の立場は数えない）
  */
-export function consentOf(pr, said, commitDates, agents, files = null, merged = () => true) {
+export function consentOf(pr, said, commits, agents, files = null, merged = () => true) {
   const proposer = speakerOf(pr.title, agents)
   const all = agents.filter((n) => n !== proposer)
-  const others = reviewersOf(all, files, said.filter((s) => s.login === pr.user?.login).map((s) => s.body), agents)
-  const dates = commitDates.map((d) => Date.parse(d)).filter((t) => !Number.isNaN(t))
-  const lastCommit = dates.length ? Math.max(...dates) : null
+  const bodies = said.filter((s) => s.login === pr.user?.login).map((s) => s.body)
+  const list = commits.map((c) => (typeof c === 'string' ? { at: c } : c || {})).map((c) => ({ ...c, t: Date.parse(c.at) }))
+    .filter((c) => !Number.isNaN(c.t)).sort((a, b) => a.t - b.t)
+  const lastCommit = list.length ? list[list.length - 1].t : null
+  // 中身が前と完全に同じコミット（取り込んだだけ）なら、その前から数える
+  let i = list.length - 1
+  while (i > 0 && list[i].same) i -= 1
+  const from = list.length ? list[i].t : null
   const login = pr.user?.login
   const now = {} // 最後のコミットのあとの立場
   const before = {} // それより前の立場（直したので、あらためて検討が要る）
@@ -80,9 +96,23 @@ export function consentOf(pr, said, commitDates, agents, files = null, merged = 
   for (const s of sorted) {
     const m = stanceOf(s.body)
     if (!m || s.login !== login || !all.includes(m.name)) continue
-    if (lastCommit !== null && s.t > lastCommit) now[m.name] = { stance: m.stance, at: s.at }
-    else before[m.name] = { stance: m.stance, at: s.at }
+    if (from !== null && s.t > from) now[m.name] = { stance: m.stance, at: s.at }
+    else before[m.name] = { stance: m.stance, at: s.at, t: s.t }
   }
+  // 反対していた者は、3体で見るPRでも、直したあとに必ず見直す
+  const others = reviewersOf(all, files, bodies, agents)
+  others.push(...all.filter((n) => !others.includes(n) && (now[n] || before[n])?.stance === '反対'))
+  // 小さな直しのあとは、前の立場をそのまま数える（必ず見直す 3 体と、反対していた者を除く。reviewers.py の carried）
+  const always = LIGHT.filter((n) => n !== proposer).slice(0, 3)
+  if (!saysAll(bodies)) {
+    for (const [n, b] of Object.entries(before)) {
+      if (now[n] || b.stance === '反対' || always.includes(n)) continue
+      const sizes = list.filter((c) => c.t >= b.t).map((c) => c.size)
+      if (sizes.every((x) => typeof x === 'number') && sizes.reduce((x, y) => x + y, 0) <= SMALL) now[n] = { stance: b.stance, at: b.at, kept: true }
+    }
+  }
+  const mine = sorted.filter((s) => proposer && speakerOf(s.body, agents) === proposer).pop()
+  const more = Boolean(mine && PAUSE.test(mine.body) && MORE.test(mine.body) && !(mine.t < lastCommit))
   const missing = others.filter((n) => !now[n])
   const against = all.filter((n) => now[n]?.stance === '反対') // 見る者でなくても、反対は止まる
   const waits = basesOf(pr.body).filter((n) => !merged(n))
@@ -91,6 +121,7 @@ export function consentOf(pr, said, commitDates, agents, files = null, merged = 
   if (!proposer) state = '名乗りなし'
   else if (lastCommit === null) state = '確かめられない'
   else if (waits.length) state = `#${waits[0]} 待ち`
+  else if (more) state = '続きを待つ'
   else if (against.length) state = '反対あり'
   else if (missing.length) state = '検討待ち'
   else if (!anyFor) state = '賛成なし'

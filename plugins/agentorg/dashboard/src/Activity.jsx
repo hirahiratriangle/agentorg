@@ -3,6 +3,7 @@
 // 上の表で制作を選ぶと、総作業時間の右側と、下のエージェントとモデルの表がその制作のものになる。はじめは、いちばん新しい制作。
 import { useState } from 'react'
 import { Who, fmt } from './parts.jsx'
+import { pointsOf, stageRows } from './stages.js'
 import { MODELS, activeMinutes, byGoal, hoursText, sumBy } from './usage.js'
 
 const NAME = { haiku: 'Haiku', sonnet: 'Sonnet', opus: 'Opus' }
@@ -74,6 +75,8 @@ export default function Activity({ data, colors, names }) {
   const agentMax = agents[0].points
   const combo = (r) => `${NAME[r.model]}・${r.effort}`
   const combos = sumBy(rows, combo).sort(most)
+  const stages = goal.key ? stageRows(rows, data.iterations, goal.key) : []
+  const plan = goal.key ? pointsOf(data.estimates[goal.key]) : null
   const nameOf = (g) => (g.key ? `#${g.key} ${g.title}` : '制作の外')
   return (
     <>
@@ -126,6 +129,53 @@ export default function Activity({ data, colors, names }) {
           </tbody>
         </table>
       </section>
+      {(stages.length > 0 || plan !== null) && (
+        <section className="scroll">
+          <h2>反復</h2>
+          {plan !== null && (
+            <dl className="totals">
+              <div>
+                <dt>使った量</dt>
+                <dd>{num(total)} 点</dd>
+              </div>
+              <div>
+                <dt>部隊の見込み</dt>
+                <dd>{num(plan)} 点</dd>
+              </div>
+            </dl>
+          )}
+          {stages.length > 0 && (
+            <table>
+              <thead>
+                <tr>
+                  <th></th>
+                  <th className="wide"></th>
+                  <th className="n">起動</th>
+                  <th className="n" title="部隊が実際に動いていた時間">
+                    時間
+                  </th>
+                  <th className="n" title={POINT}>
+                    点
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {stages.map((s) => (
+                  <tr key={s.name}>
+                    <th className="nowrap">{s.name}</th>
+                    <td>
+                      <Stack row={s} max={Math.max(...stages.map((x) => x.points))} label={s.name} />
+                    </td>
+                    <td className="n">{s.wakes}</td>
+                    <td className="n nowrap">{hoursText(s.active)}</td>
+                    <td className="n">{num(s.points)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
       <div className="cols activity">
         <section className="scroll">
           <h2>エージェント</h2>

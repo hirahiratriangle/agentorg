@@ -11,7 +11,9 @@ LLM は使わない。GitHub の Issue・PR・コメント・レビュー・コ�
 数えるもの（名前は .claude/agents/ の定義のファイル名）：
 - 立場を表す：開いている PR（develop へのPR・受け入れのPR・憲法の改正案）で、見る者（reviewers.py。ふだんは出した者以外の
   全員、テストだけ・受け入れ条件を変えない文書だけのPRは3体）のうち、最後のコミットのあとに
-  「【名前】賛成／反対／意見なし」をまだ書いていない者（第6条6・8）。「もとのPR」が入るまでは、だれにも出さない（第6条15）
+  「【名前】賛成／反対／意見なし」をまだ書いていない者（第6条6・8）。「もとのPR」が入るまでは、だれにも出さない（第6条15）。
+  小さな直しのあとは、前の立場をそのまま数える者がいる（reviewers.carried）。出した者が途中の報告に「まだ直す」と書いたら、
+  続きが済むまで求めない（第6条18）
 - マージできる：自分が出した develop へのPRで、見る者が最後のコミットのあとに立場を表し、
   だれの反対もなく、賛成1以上のもの（第6条6）
 - 役目（duties）：憲法で受け持ちが決まっていて、その時が来たもの。計画する・反復を始める・作る・確かめる・振り返る・次へ・
@@ -20,6 +22,10 @@ LLM は使わない。GitHub の Issue・PR・コメント・レビュー・コ�
 - 途中の報告（pauses。第6条18）：10 分で区切った者の「【名前】途中：」。次の往復では、ほかの者に「途中の報告を読む」を出し、
   本人には何も出さない。その次の往復で、本人に「続きをする」を出す。だれも意見を書かなくても続きが始まるよう、
   続きを待っている報告の数を --pending で出す（agents.yml が、動きがなくても次の往復を起こすのに使う）
+- 立ち止まる（第6条13）：「【名前】立ち止まる：」と書かれた所。続く往復で、ほかの者に「直し方の意見を書く（言うことがあれば）」を出し、
+  その往復が終わったら、担当に「進め方を決める」を出す。何回続いたかは数えない
+- 見立て（第6条14）：作りたいものの Issue の「【youken】見立て：」。部隊が書いた見込みと、使った量を並べて出す。
+  見立てがまだないこと（youken）と、見込みを超えたこと（kaizen）を知らせるだけで、止めない
 - 応える：開いている Issue・PR の【宛先：名前】のあるコメントで、その場所に名前の者がそのあと書いていないもの（第6条7）
 - 意見を読む：自分が出した Issue・PR に、自分が最後に書いたあと、ほかの者や人間が書いたもの（第6条7）
 - 作業を終えたと書く：人間が立てて閉じた Issue（作りたいもの）に、まだ「【名前】作業を終えた」がない者。
@@ -64,6 +70,12 @@ ITER_NO = re.compile(r"\s*【youken】\s*反復\s*(\d+)")
 ONE_COND = re.compile(r"#(\d+)\s+((?:A\d+[、・\s]*)+)）")
 STOP = re.compile(r"停止中|第8条")
 PAUSE = re.compile(r"\s*【([a-z]+)】\s*途中[：:]")
+MORE = re.compile(r"(?m)(?:^[\s\-・*]*|途中[：:]\s*)まだ直す(?=$|[\s。：:（(])")
+HALT = re.compile(r"\s*【([a-z]+)】\s*立ち止まる[：:]")
+WAY = re.compile(r"\s*【([a-z]+)】\s*進め方[：:]")
+ESTIMATE = re.compile(r"\s*【youken】\s*見立て[：:]")
+COMPARED = re.compile(r"\s*【kaizen】\s*見立ての見直し[：:]")
+POINTS = re.compile(r"見込み[^\d\n]{0,12}([\d,]+)\s*点")
 NO_REPLY = re.compile(r"返事は(?:要りません|要らない|不要|いりません)")
 WAITING = ("受け入れ待ち", "人間への問い", "停止中")
 STUCK = 3  # 最後のコミットのあと、この数の往復がたってもマージできなければ「進まないPR」（CLAUDE.md）
@@ -121,6 +133,91 @@ def stance_from(it):
     return it.get("stance_from") or it.get("last_commit")
 
 
+def standing(it, names):
+    """いま数える立場：最後のコミットのあとに書いたものと、小さな直しなので前のまま数えるもの（it["carried"]）"""
+    now = stances(it["said"], names, stance_from(it))
+    return {**{n: s for n, s in (it.get("carried") or {}).items() if n in names}, **now}
+
+
+def unfinished(it):
+    """出した者が、途中の報告に「まだ直す」と書いて、まだ続きをしていないPRか（第6条18）。
+    そのあとに、コミットするか何かを書けば、続きは済んだとみなす（求めないまま止まらないように、早く終わる側に倒す）"""
+    if not it["pr"] or it["state"] != "open":
+        return False
+    mine = sorted((x for x in it["said"] if x[0] and author_of(x[1]) == author_of(it["title"])), key=lambda x: x[0])
+    if not mine or not PAUSE.match(mine[-1][1]) or not MORE.search(mine[-1][1]):
+        return False
+    return not it.get("last_commit") or mine[-1][0] >= it["last_commit"]
+
+
+def halt_of(it):
+    """「立ち止まる」と書かれ、まだ進め方が決まっていないときの (時刻, 文)。なければ None"""
+    said = sorted((x for x in it["said"] if x[0]), key=lambda x: x[0])
+    asked = [(t, b) for t, b in said if HALT.match(b or "")]
+    if it["state"] != "open" or not asked or any(t > asked[-1][0] and WAY.match(b or "") for t, b in said):
+        return None
+    return asked[-1]
+
+
+def halts(names, items, todo, shared, prev_round):
+    """立ち止まって、直し方ごと考え直す（第6条13）"""
+    for it in items:
+        got = halt_of(it)
+        if not got:
+            continue
+        (t, body), said = got, [x for x in it["said"] if x[0]]
+        ref, by = f"#{it['number']}「{it['title']}」", HALT.match(body).group(1)
+        owner = author_of(it["title"]) if author_of(it["title"]) in names else "youken"
+        shared.append(f"立ち止まっている：{ref}　{one_line(body)}")
+        if prev_round and prev_round > t:
+            if owner in todo:
+                todo[owner].append(f"進め方を決める：{ref}（{by} が立ち止まると書き、意見を書く往復が終わった。第6条13）")
+        else:
+            for n in names:
+                if n != by and not any(t2 > t and author_of(b) == n for t2, b in said):
+                    todo[n].append(f"直し方の意見を書く（言うことがあれば一度）：{ref}（{by} が立ち止まると書いた。文は「全員」の欄にある。第6条13）")
+
+
+def one_line(body):
+    return re.sub(r"\s*\n\s*", " ／ ", body.strip())[:700]
+
+
+def estimate_of(it):
+    """いちばん新しい見立ての (時刻, 文, 見込みの点)。見立てがなければ None、点が読めなければ点は None"""
+    got = sorted(((t, b) for t, b in it["said"] if t and ESTIMATE.match(b or "")), key=lambda x: x[0])
+    if not got:
+        return None
+    m = POINTS.search(got[-1][1])
+    return got[-1] + (int(m.group(1).replace(",", "")) if m else None,)
+
+
+def estimates(names, items, todo, shared, used, prev_round):
+    """部隊の見立てと、使った量を並べる。used：{作りたいものの番号: 点}"""
+    for it in items:
+        if it["pr"] or it["state"] != "open" or author_of(it["title"]) is not None:
+            continue
+        got, num = estimate_of(it), it["number"]
+        ref = f"#{num}「{it['title']}」"
+        if got is None:
+            if used.get(num):
+                shared.append(f"使った量：#{num} は {used[num]:.0f} 点（見立てはまだない）")
+            continue
+        t, body, points = got
+        over = points is not None and used.get(num, 0) > points
+        shared.append(f"使った量：#{num} は {used.get(num, 0):.0f} 点／見込み {'読めない' if points is None else f'{points} 点'}" + ("（見込みを超えた）" if over else ""))
+        if over:
+            compared = any(t2 and t2 > t and COMPARED.match(b or "") for t2, b in it["said"])
+            if not compared and "kaizen" in todo:
+                todo["kaizen"].append(f"見立てと実際を比べる：{ref}（使った量が見込みを超えた。「【kaizen】見立ての見直し：」で書く。第6条14）")
+            elif compared and "youken" in todo:
+                todo["youken"].append(f"見立てを決め直す：{ref}（続ける・減らす・やり方を変えるのどれかを、理由といっしょに、新しい見立てとして書く。第6条14）")
+        if not (prev_round and prev_round > t):
+            shared.append(f"見立て：{ref}　{one_line(body)}")
+            for n in names:
+                if n != "youken" and not any(t2 and t2 > t and author_of(b) == n for t2, b in it["said"]):
+                    todo[n].append(f"見立てを読む：{ref}（文は「全員」の欄にある。言うことがあるときだけ、一度書く。第6条14）")
+
+
 def red(it):
     """必須のチェック「test」が落ちているか"""
     return it["pr"] and it["state"] == "open" and it.get("test") == "落ちた"
@@ -161,13 +258,15 @@ def consults(names, items, todo, shared, prev_round):
                     todo[n].append(f"案を書く（言うことがあれば一度）：{ref}（書く前に、ほかの者の案を読まない）")
 
 
-def compute(names, items, now, prev_round=None):
+def compute(names, items, now, prev_round=None, used=None):
     """items：Issue・PR ごとの辞書（number・title・state・pr・base・closed_by_human・said（(日時, 本文) の並び）・last_commit）。
-    prev_round：前の往復が始まった時刻（相談の往復が済んだかを見る）。
+    prev_round：前の往復が始まった時刻（相談の往復が済んだかを見る）。used：{作りたいものの番号: 使った点}。
     戻り値：{名前: [やること]}・全員向けの欄（[行]）"""
     todo = {n: [] for n in names}
     shared = []
     consults(names, items, todo, shared, prev_round)
+    halts(names, items, todo, shared, prev_round)
+    estimates(names, items, todo, shared, used or {}, prev_round)
     # 運用記録のPR：{作りたいものの番号: 開いているか・マージされたか}。マージされずに閉じたものは、ないものとみなす
     records = {}
     for it in items:
@@ -183,8 +282,8 @@ def compute(names, items, now, prev_round=None):
         if it["pr"] and it["state"] == "open":
             others = reviewers_of(names, it)
             # 先に入るべきPRを待つもの・直しを待つもの・test が落ちているものは、まだ立場を求めない
-            waits = it.get("waits") or it.get("hold") or red(it)
-            st = stances(said, names, stance_from(it))
+            waits = it.get("waits") or it.get("hold") or red(it) or unfinished(it) or halt_of(it)
+            st = standing(it, names)
             if red(it) and who in names:
                 todo[who].append(f"test が落ちている：{ref}（先に直す。直したコミットを push すると、test は流れ直す）")
             for n in others:
@@ -206,6 +305,9 @@ def compute(names, items, now, prev_round=None):
                           + "".join(f"［{x}］" for x in it.get("labels", [])) + still(it, said, now)
                           + (f"、もとのPR {'・'.join(f'#{n}' for n in it['waits'])} を待っている" if it.get("waits") else "")
                           + ("、test が落ちている" if red(it) else "")
+                          + (f"、test は通っている（{it['head'][:7]}）" if it.get("head") and it.get("test") == "通った" else "")
+                          + ("、出した者がまだ直している（立場は続きのあと）" if unfinished(it) else "")
+                          + (f"、前の立場のまま {'・'.join(sorted(it['carried']))}" if it.get("carried") else "")
                           + ("、見るのは3体" if it["pr"] and it["base"] != "main" and len(reviewers_of(names, it)) == reviewers.COUNT else ""))
         # 宛先：書かれたあと、その場所に宛先の者が書いていなければ（開いているものだけ。閉じた場所の相談は終わっている）
         for t, body in (said if it["state"] == "open" else []):
@@ -267,7 +369,8 @@ def reviewers_of(names, it):
     """そのPRに立場を表す者（reviewers.py）。main へのPR（受け入れ・憲法の改正案）は、いつも出した者以外の全員"""
     who = author_of(it["title"])
     files = it.get("files") if it["base"] != "main" else None
-    return reviewers.reviewers(names, who, files, [b for _, b in it["said"]])
+    need = reviewers.reviewers(names, who, files, [b for _, b in it["said"]])
+    return need + [n for n in reviewers.objectors(names, who, stances(it["said"], names, None)) if n not in need]
 
 
 def duties(names, items, backs, now, ok_round=None, rounds=()):
@@ -296,6 +399,8 @@ def duties(names, items, backs, now, ok_round=None, rounds=()):
             # 計画の前（要件のPRがまだない）。受け入れのPRへの訂正など、すでにだれかが取り込んだものは出さない
             if not any(about(it, num) and by(it) in names and (it["state"] == "open" or it.get("merged")) for it in items if it["pr"]) \
                     and not busy("youken", num):
+                if estimate_of(g) is None:
+                    give("youken", f"見立てを書く：{ref(g)}（相談と計画の前に、Issue に書く。第6条14）")
                 give("youken", f"計画する：{ref(g)}（要件とバックログがまだない。第6条14）")
         else:
             iters = [it for it in opened if not it["pr"] and ITERATION.match(it["title"]) and about(it, num)]
@@ -337,7 +442,7 @@ def duties(names, items, backs, now, ok_round=None, rounds=()):
     for it in accept:
         if it.get("hold"):
             continue
-        st = stances(it["said"], names, stance_from(it))
+        st = standing(it, names)
         if not red(it) and "受け入れ待ち" not in it.get("labels", []) and all(n in st for n in names if n != "seika") \
                 and "反対" not in st.values() and "賛成" in st.values():
             give("seika", f"「受け入れ待ち」を付ける：{ref(it)}（全員が立場を表し、反対0・賛成1以上。第6条8）")
@@ -365,9 +470,9 @@ def duties(names, items, backs, now, ok_round=None, rounds=()):
         # 往復は、最後のコミットと、最後の「もとのPR」がマージされた時刻の、遅いほうのあとだけを数える（待っていた間は数えない）
         last = max((t for t in (it.get("last_commit"), it.get("base_merged")) if t), default=None)
         n = sum(k for t, k in rounds if last and t > last)
-        st = stances(said, names, stance_from(it))
+        st = standing(it, names)
         ready = all(x in st for x in reviewers_of(names, it)) and "反対" not in st.values() and "賛成" in st.values()
-        if n >= STUCK and not ready and not it.get("waits") and not any(re.search(rf"進まないPR：\s*#{it['number']}(?!\d)", x) for x in titles):
+        if n >= STUCK and not ready and not it.get("waits") and not unfinished(it) and not halt_of(it) and not any(re.search(rf"進まないPR：\s*#{it['number']}(?!\d)", x) for x in titles):
             give("chousei", f"進まないPRをIssueに書き出す：{ref(it)}（最後のコミットか、もとのPRのマージのあと {n} 往復）")
         m = ONE_COND.search(it["title"])
         for key in re.findall(r"A\d+", m.group(2)) if m and by(it) == "jissou" else []:
@@ -399,13 +504,19 @@ def pauses(items, starts):
     return out
 
 
+def pending(items, starts):
+    """だれも何も書かなくても、次の往復が要るものの数：途中の報告の続きと、立ち止まったあとの進め方。
+    書かれたあとに始まった往復がまだ 1 回以下なら、読む往復か、本人・担当の往復が残っている"""
+    halted = [h for h in map(halt_of, items) if h]
+    return sum(p[4] <= 1 for p in pauses(items, starts)) + sum(sum(s > t for s in starts) <= 1 for t, _ in halted)
+
+
 def apply_pauses(todo, shared, items, starts):
     """途中の報告を、欄に出す（第6条18）"""
     for n, it, t, body, after, run in pauses(items, starts):
         ref = f"#{it['number']}「{it['title']}」"
         if after == 0:
-            text = re.sub(r"\s*\n\s*", " ／ ", body.strip())[:700]
-            shared.append(f"途中の報告：{ref} {t.astimezone(JST):%H:%M}　{text}")
+            shared.append(f"途中の報告：{ref} {t.astimezone(JST):%H:%M}　{one_line(body)}")
             for x in todo:
                 if x != n:
                     todo[x] = todo[x] + [f"途中の報告を読む：{ref} の {n}（文は「全員」の欄にある。介入が要るときだけ書く。第6条18）"]
@@ -505,6 +616,39 @@ def settled(repo, it, commits):
         return last
 
 
+def carried(repo, it, commits):
+    """小さな直しなので、前の立場をそのまま数える者。確かめられなければ、だれもいない（全員が書き直す）"""
+    if it["base"] == "main" or not commits or any(d is None for d, _ in commits):
+        return {}
+    who, since, before = author_of(it["title"]), stance_from(it), {}
+    for t, b in sorted((x for x in it["said"] if x[0] and x[0] <= since), key=lambda x: x[0]):
+        m = STANCE.match(b or "")
+        if m:
+            before[m.group(1)] = (t, m.group(2))
+    if not before:
+        return {}
+    get = lambda p: gh(f"repos/{repo}/{p}")  # noqa: E731
+    try:
+        return reviewers.carried(who, before, commits, lambda sha: get(f"commits/{sha}"), reviewers.same_by(it["base"], get), [b for _, b in it["said"]])
+    except Exception as e:
+        print(f"::warning::#{it['number']} の直しの大きさを確かめられなかった（{str(e)[:200]}）", file=sys.stderr)
+        return {}
+
+
+def used_of(records):
+    """起動の記録（usage/）から、作りたいものごとの使った量（点）"""
+    out, d = {}, os.path.join(records or "", "usage")
+    for f in sorted(os.listdir(d)) if records and os.path.isdir(d) else []:
+        for line in open(os.path.join(d, f), encoding="utf-8"):
+            try:
+                r = json.loads(line)
+                if r.get("goal"):
+                    out[int(r["goal"])] = out.get(int(r["goal"]), 0.0) + float(r["points"])
+            except (ValueError, KeyError, TypeError, AttributeError):
+                continue
+    return out
+
+
 def test_of(repo, sha):
     """必須のチェック「test」の、いちばん新しい結果：落ちた・通った・まだ（流れている・分からない）"""
     try:
@@ -551,6 +695,8 @@ def fetch(repo, now):
             dates = [when(c["commit"]["committer"]["date"]) for c in commits]
             it["last_commit"] = max(d for d in dates if d) if any(dates) else None
             it["stance_from"] = settled(repo, it, [(d, c["sha"]) for d, c in zip(dates, commits)])
+            it["carried"] = carried(repo, it, [(d, c["sha"]) for d, c in zip(dates, commits)])
+            it["head"] = pr["head"]["sha"]
             it["test"] = test_of(repo, pr["head"]["sha"])
         if not it["pr"] and r["state"] == "closed" and author_of(r["title"]) is None:
             # 人間が閉じた（受け入れた）作りたいもの：閉じた人が持ち主か（エージェントも同じアカウントなので、
@@ -581,7 +727,7 @@ def main():
     ap.add_argument("--agents", required=True)
     ap.add_argument("--out", default="")
     ap.add_argument("--prev-round-start", default="", help="この起動の中で、すでに終わった往復の始まり（UTC、ISO 形式、「,」区切り。最初の往復なら空）")
-    ap.add_argument("--pending", action="store_true", help="続きを待っている途中の報告の数だけを出す（0 なら、ない）")
+    ap.add_argument("--pending", action="store_true", help="続きや進め方を待っているものの数だけを出す（0 なら、ない）")
     ap.add_argument("--records", default="", help="records ブランチの作業場所（起動の記録を読む）")
     a = ap.parse_args()
     names = sorted(f[:-3] for f in os.listdir(a.agents) if f.endswith(".md"))
@@ -590,7 +736,8 @@ def main():
         # 報告のあとの往復がまだ 1 回以下なら、読む往復か続きの往復が要る。確かめられなければ 0（ふつうの判断に任せる）
         try:
             starts = rounds_of(a.records)[1] + [t for t in map(when, a.prev_round_start.split(",")) if t]
-            print(sum(p[4] <= 1 for p in pauses(fetch(a.repo, now), starts)))
+            items = fetch(a.repo, now)
+            print(pending(items, starts))
         except Exception as e:
             print(f"::warning::途中の報告を確かめられなかった（{str(e)[:200]}）", file=sys.stderr)
             print(0)
@@ -603,7 +750,7 @@ def main():
         ok = max(starts, default=None)
         backs = fetch_backlog(a.repo)
         hold(items, backs)
-        todo, shared = compute(names, items, now, ok)
+        todo, shared = compute(names, items, now, ok, used_of(a.records))
         # 役目は、もれると早く終わりすぎる。計算できなければ、全体を「計算できなかった」にして、いつもどおり読ませる
         for n, xs in duties(names, items, backs, now, ok, rounds).items():
             todo[n] = sorted(set(todo[n] + xs))

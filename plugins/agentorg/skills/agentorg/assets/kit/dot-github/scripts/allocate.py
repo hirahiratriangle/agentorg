@@ -23,12 +23,17 @@ usage/ の 1 行は、1 回の起動の、エージェント・モデル・深�
 - 何が大事か（重み）：部隊が相談して docs/backlog/models.md に書く
 - 使ってよい量（枠）：人間が変数 AGENTS_BUDGET で決める（1 往復あたりの点。環境変数 AGENTORG_BUDGET で渡る）
 - どう配るか：この道具が、枠の中で「重み × 組の良さ」の合計がいちばん大きい組み合わせを計算する（厳密解）
+- 決めた割り当ては、反復の終わりまで変えない：計画のPRで部隊が見た表（models.md の「割り当て」）を使い、records の allocation.json に
+  残す。重み・良さ・表・枠のどれかが変わるまで、計算し直さない（まるばつゲームの制作では、起動のたびに計算し直して、
+  重みが同じでも組が 42 回変わった）
 
 1 点は、Sonnet・medium で 1 体が 1 回動いたときの、まるばつゲームでの平均（455 回）。トークンの種類とモデルの重さは、
 公開の API 価格の比で合わせる（PRICE）。契約の利用上限がこの比のとおりに減るとは限らないので、目安である。
-費用の見込みは、記録があればその平均、少ないうちは下の見積もり（PRIOR）と混ぜる。
+費用の見込みは、その者の仕事の大きさ（全部の組の記録を、組の費用の比で割ってならしたもの）に、組の費用の比（PRIOR）を掛ける。
+組ごとの平均を使うと、たまたま軽く終わった 1 回で「この者のこの組は安い」と見て、重みの低い者に良い組が回った。
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -56,6 +61,9 @@ PRIOR_EFFORT = {"low": 0.5, "medium": 1.0, "high": 2.6, "xhigh": 6.0, "max": 11.
 PRIOR_RUNS = 3  # 見積もりを何回分の記録とみなすか
 BUDGET = 40.0
 DAYS = 14  # 見込みに使う記録の日数
+MARGIN = 1.1  # 計画のPRで決めた表は、PRを出してからの記録で見込みが動いても、枠のこの倍までならそのまま使う
+MARK = re.compile(r"割り当ての印[：:]\s*`?([0-9a-f]{7})")
+KEEP = "allocation.json"  # 決めた割り当て（records ブランチ。書くのは起こす仕組みだけ）
 
 
 def name_of(combo):
@@ -272,6 +280,85 @@ def report(texts, goal=None):
     return "\n\n".join(tables)
 
 
+# ---- 反復ごとの表 ----
+
+def stages(issues, goal):
+    """[(段階の名前, 始まり, 終わり)]。反復の Issue「【youken】反復 番号：…」を閉じた時で区切る（次の反復の計画は、次の反復に入れる）。
+    issues：[{"number", "title", "body", "created", "closed"}]。反復がなければ空"""
+    its = sorted((i for i in issues if todo.ITERATION.match(i["title"]) and todo.about(i, goal)), key=lambda i: i["created"])
+    if not its:
+        return []
+    first, far = datetime.min.replace(tzinfo=timezone.utc), datetime.max.replace(tzinfo=timezone.utc)
+    out, start = [("計画（反復 1 の前）", first, its[0]["created"])], its[0]["created"]
+    for i, it in enumerate(its, 1):
+        end = it["closed"] or far
+        m = todo.ITER_NO.match(it["title"])
+        out.append((f"反復 {m.group(1) if m else i}" + ("（計画から）" if i > 1 else ""), start, end))
+        start = end
+    return out + ([("受け入れとその後", start, far)] if start != far else [])
+
+
+def by_stage(texts, goal, issues, said, estimated=None):
+    """反復ごとの表。said：PRへの [(時刻, 本文)]。起動は、始まった時の段階に入れる。評価は書かない"""
+    st = stages(issues, goal)
+    if not st:
+        return ""
+    of = lambda t: next((n for n, a, b in st if a <= t < b), st[-1][0])  # noqa: E731
+    rows = []
+    for text in texts:
+        for line in text.splitlines():
+            try:
+                d = json.loads(line)
+                if int(d.get("goal") or 0) == goal:
+                    rows.append((d["run_id"], when(d["time"]), d["agent"], float(d["points"]), float(d.get("active") or d.get("minutes") or 0)))
+            except (ValueError, KeyError, TypeError, AttributeError):
+                continue
+    began = {}
+    for run, t, *_ in rows:
+        began[run] = min(began.get(run, t), t)
+    names = [n for n, _, _ in st]
+    points, active = {}, {}
+    for run, _, agent, p, act in rows:
+        k = of(began[run])
+        points[k, agent] = points.get((k, agent), 0) + p
+        active.setdefault(k, {})[run] = max(active.get(k, {}).get(run, 0), act)
+    stance = {}
+    for t, b in said:
+        m = todo.STANCE.match(b or "")
+        if m and t:
+            stance.setdefault(of(t), []).append(m.group(2))
+    out = ["反復ごと（数だけ。多い・少ないの良し悪しは、この表では決まらない）", "",
+           "| 段階 | 起動 | 動いた時間（分） | 点 | 立場 | うち反対 |", "|---|---|---|---|---|---|"]
+    for n in names:
+        a, s = active.get(n, {}), stance.get(n, [])
+        out.append(f"| {n} | {len(a)} | {sum(a.values()):.0f} | {sum(v for (k, _), v in points.items() if k == n):,.0f} | {len(s)} | {s.count('反対')} |")
+    total = sum(points.values())
+    out += ["", f"合計 {total:,.0f} 点" + (f"／部隊の見込み {estimated:,} 点" if estimated is not None else "（部隊の見込みはない）"), "",
+            "| エージェント | " + " | ".join(names) + " |", "|---" * (len(names) + 1) + "|"]
+    agents = {a for _, a in points}
+    for a in sorted(agents, key=lambda x: -sum(v for (_, y), v in points.items() if y == x)):
+        if round(sum(v for (_, y), v in points.items() if y == a)):
+            out.append(f"| {a} | " + " | ".join(f"{points.get((n, a), 0):,.0f}" for n in names) + " |")
+    return "\n".join(out)
+
+
+def stage_table(texts, goal, repo):
+    """GitHub を読んで、反復ごとの表を作る。読めなければ、その旨だけを返す（ほかの表は出す）"""
+    try:
+        base = f"repos/{repo or '{owner}/{repo}'}"
+        g = todo.gh(f"{base}/issues/{goal}")
+        since = f"since={g['created_at']}"
+        rows = todo.gh_list(f"{base}/issues?state=all&{since}", 20)
+        issues = [{"number": r["number"], "title": r["title"], "body": r.get("body") or "", "created": when(r["created_at"]), "closed": when(r.get("closed_at"))}
+                  for r in rows if "pull_request" not in r]
+        prs = {r["number"] for r in rows if "pull_request" in r and r["number"] > goal}
+        talk = [(int(c["issue_url"].rsplit("/", 1)[1]), when(c["created_at"]), c.get("body") or "") for c in todo.gh_list(f"{base}/issues/comments?{since}", 50)]
+        got = todo.estimate_of({"said": [(t, b) for n, t, b in talk if n == goal]})
+        return by_stage(texts, goal, issues, [(t, b) for n, t, b in talk if n in prs], got and got[2])
+    except Exception as e:
+        return f"反復ごとの表は、GitHub を読めなかったので出せない（{str(e)[:150]}）"
+
+
 def usage_of(texts):
     """usage/ の文から {(名前, モデル, 深さ): (回数, 点の合計)}"""
     out = {}
@@ -288,10 +375,17 @@ def usage_of(texts):
 
 
 def estimate(usage, agent, combo):
-    """1 回動いたときの見込み（点）。記録の平均と見積もりを、回数で混ぜる。"""
-    prior = PRIOR_MODEL[combo[0]] * PRIOR_EFFORT[combo[1]]
-    n, total = usage.get((agent,) + combo, (0, 0.0))
-    return (prior * PRIOR_RUNS + total) / (PRIOR_RUNS + n)
+    """1 回動いたときの見込み（点）：その者の仕事の大きさ × 組の費用の比。大きさは、記録が少ないうちは 1（ふつう）に寄せる"""
+    size, n = float(PRIOR_RUNS), PRIOR_RUNS
+    for (a, model, effort), (runs, total) in usage.items():
+        if a == agent and model in PRIOR_MODEL and effort in PRIOR_EFFORT:
+            size += total / ratio((model, effort))
+            n += runs
+    return ratio(combo) * size / n
+
+
+def ratio(combo):
+    return PRIOR_MODEL[combo[0]] * PRIOR_EFFORT[combo[1]]
 
 
 # ---- 部隊が決める重み ----
@@ -310,6 +404,8 @@ def parse(text, names):
         if key not in names and key not in combos:
             bad.append(f"{cells[0]}：エージェントでも、選べる組（{'、'.join(combos)}）でもない")
             continue
+        if key in names and cells[1] in combos:
+            continue  # 「割り当て」の表の行（table_of が読む）
         try:
             v = float(cells[1])
         except ValueError:
@@ -324,7 +420,27 @@ def parse(text, names):
         else:
             weights[key] = v
     bad += [f"{n}：重みがない" for n in names if n not in weights]
+    table, mark = table_of(text, names), MARK.search(text or "")
+    bad += [f"{n}：「割り当て」の表にない" for n in names if table and n not in table]
+    if table and not bad and (not mark or mark.group(1) != mark_of(weights, quality)):
+        bad.append("「割り当て」の表が、いまの重みから作ったものでない（allocate.py show --models docs/backlog/models.md が出す表と印に入れ替える）")
     return weights, quality, bad
+
+
+def mark_of(weights, quality):
+    """重みと良さの印。割り当ての表が、いまの重みから作ったものかを見る（重みだけ直して、表を古いままにしないため）"""
+    parts = [sorted((n, float(w)) for n, w in weights.items()), sorted((name_of(k), float(v)) for k, v in quality.items())]
+    return hashlib.sha256(json.dumps(parts, ensure_ascii=False).encode()).hexdigest()[:7]
+
+
+def table_of(text, names):
+    """models.md の「割り当て」の表 {名前: 組}。計画のPRで部隊が見て決めたもの。なければ空"""
+    combos, out = {name_of(c): c for c in QUALITY}, {}
+    for line in (text or "").splitlines():
+        cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+        if line.strip().startswith("|") and len(cells) > 1 and cells[0].lower() in names and cells[1] in combos:
+            out[cells[0].lower()] = combos[cells[1]]
+    return out
 
 
 # ---- 割り当て ----
@@ -347,8 +463,8 @@ def solve(names, weights, quality, cost, budget):
     return dict(zip(names, pick)), c, c <= budget + 1e-9
 
 
-def decide(names, text, usage, budget):
-    """(割り当て, 見込み, 収まったか, 説明)。text が None なら、まだ部隊が決めていない"""
+def decide(names, text, usage, budget, fresh=False):
+    """(割り当て, 見込み, 収まったか, 説明)。text が None なら、まだ部隊が決めていない。fresh：表を見ずに、重みから計算する"""
     if text is None:
         weights, quality, why = dict.fromkeys(names, 1.0), QUALITY, "部隊の重みがまだないので、全員同じ"
         pick = dict.fromkeys(names, START)
@@ -356,12 +472,46 @@ def decide(names, text, usage, budget):
         if total <= budget:
             return pick, total, True, why
     else:
-        weights, quality, bad = parse(text, names)
+        weights, quality, bad = parse(MARK.sub("", text) if fresh else text, names)
+        bad = [b for b in bad if not (fresh and "「割り当て」" in b)]  # 作り直すところなので、古い表は見ない
         if bad:
             raise ValueError("、".join(bad))
         why = "部隊の重み（docs/backlog/models.md）から"
     cost = {n: {k: estimate(usage, n, k) for k in quality} for n in names}
+    table = {} if fresh else table_of(text, names)
+    if table:
+        total = sum(cost[n][table[n]] for n in names)
+        if total <= budget * MARGIN:
+            return table, total, True, "計画のPRで決めた表（docs/backlog/models.md）のとおり"
+        why += f"。表のとおりだと {total:.0f} 点で枠を超えるので、計算し直した"
     return solve(names, weights, quality, cost, budget) + (why,)
+
+
+def key_of(names, text, budget):
+    """割り当てを決め直すかを見る印。重み・良さ・表・枠・エージェントの顔ぶれが同じなら同じ"""
+    weights, quality, _ = parse(text, names)
+    table = {n: name_of(k) for n, k in table_of(text, names).items()}
+    parts = [sorted(names), sorted(weights.items()), sorted((name_of(k), v) for k, v in quality.items()), sorted(table.items()), budget]
+    return hashlib.sha256(json.dumps(parts, ensure_ascii=False).encode()).hexdigest()[:16]
+
+
+def held(raw, names, text, budget):
+    """前に決めた割り当て（allocation.json の中身 raw）。いまの重み・枠と合わなければ None"""
+    try:
+        d = json.loads(raw)
+        pick = {n: tuple(d["pick"][n].split("・")) for n in names}
+        return pick if text is not None and d["key"] == key_of(names, text, budget) and all(k in QUALITY for k in pick.values()) else None
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def settle(names, text, usage, budget, raw):
+    """(割り当て, 見込み, 収まったか, 説明)。前に決めたものがあれば、それを使い続ける"""
+    pick = held(raw, names, text, budget)
+    if pick:
+        total = sum(estimate(usage, n, pick[n]) for n in names)
+        return pick, total, True, "前に決めたとおり。重みを変えるまで続く"
+    return decide(names, text, usage, budget)
 
 
 def summary(pick, total, fits, why, budget):
@@ -407,11 +557,13 @@ def usage_dir(records, days=DAYS):
     return [read(os.path.join(d, f)) for f in sorted(os.listdir(d))[-days:]] if os.path.isdir(d) else []
 
 
+def git(*a):
+    r = subprocess.run(["git", *a], capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else ""
+
+
 def usage_git(days=DAYS):
     """records ブランチの使った量（手元に取ってある分）"""
-    def git(*a):
-        r = subprocess.run(["git", *a], capture_output=True, text=True)
-        return r.stdout if r.returncode == 0 else ""
     files = sorted(git("ls-tree", "--name-only", "origin/records", "usage/").split())[-days:]
     return [git("show", f"origin/records:{f}") for f in files]
 
@@ -437,7 +589,10 @@ def main():
         return 0
     if a.what == "report":
         every = 10_000
-        print(report(usage_dir(a.records, every) if a.records else usage_git(every), a.goal))
+        texts = usage_dir(a.records, every) if a.records else usage_git(every)
+        print(report(texts, a.goal))
+        if a.goal:
+            print("\n" + stage_table(texts, a.goal, a.repo))
         return 0
     names = names_in(agents)
     if a.what == "check":
@@ -448,8 +603,25 @@ def main():
         print("割り当ての重みはまだない" if text is None else f"割り当ての重み：{len(names)} 体　誤り {len(bad)}")
         return 1 if bad else 0
     usage = usage_of(usage_dir(a.records) if a.records else usage_git())
-    pick, total, fits, why = decide(names, read(models), usage, budget)
+    text = read(models)
+    keep = os.path.join(a.records, KEEP) if a.records else ""
+    raw = read(keep) if keep else git("show", f"origin/records:{KEEP}")
+    if a.what == "show" and text is not None:  # 表が古いままでも、作り直すための表は出す
+        fresh, new_total, new_fits, _ = decide(names, text, usage, budget, True)
+        weights, quality, bad = parse(text, names)
+        print(f"計画のPRに入れる表（docs/backlog/models.md の「割り当て」に、印の行といっしょに写す。見込み {new_total:.0f} 点、枠 {budget:.0f} 点"
+              f"{'' if new_fits else '。枠に収まらない'}）\n\n割り当ての印：{mark_of(weights, quality)}\n\n| エージェント | 組 | 見込み（点） |\n|---|---|---|")
+        for n in names:
+            print(f"| {n} | {name_of(fresh[n])} | {estimate(usage, n, fresh[n]):.1f} |")
+        print()
+        if bad:
+            print("NG " + "\nNG ".join(bad))
+            return 0
+    pick, total, fits, why = settle(names, text, usage, budget, raw)
     if a.what == "apply":
+        if keep and text is not None:
+            with open(keep, "w", encoding="utf-8") as f:
+                json.dump({"key": key_of(names, text, budget), "pick": {n: name_of(pick[n]) for n in names}}, f, ensure_ascii=False, indent=1)
         new = {n: rewrite(read(os.path.join(agents, n + ".md")), pick[n]) for n in names}
         for n, text in new.items():
             with open(os.path.join(agents, n + ".md"), "w", encoding="utf-8") as f:

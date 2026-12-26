@@ -551,14 +551,17 @@ def check_merge_consent(target, cwd):
         said.append((c.get("createdAt") or "", (c.get("author") or {}).get("login"), c.get("body") or ""))
     for r in pr.get("reviews") or []:
         said.append((r.get("submittedAt") or "", (r.get("author") or {}).get("login"), r.get("body") or ""))
-    stance = {}
+    stance, before = {}, {}
     said = [(when(t), who, body) for t, who, body in said]
     for t, who, body in sorted((x for x in said if x[0]), key=lambda x: x[0]):
         m = STANCE.match(body)
-        # 最後のコミットより前の立場は数えない（中身が同じものを除く。直したら全員があらためて検討する）
-        if not m or who != login or m.group(1) not in others or t <= last_commit:
+        # 最後のコミットより前の立場は数えない（中身が同じものと、下の小さな直しを除く。直したら、あらためて検討する）
+        if not m or who != login or m.group(1) not in others:
             continue
-        stance[m.group(1)] = m.group(2)
+        if t <= last_commit:
+            before[m.group(1)] = (t, m.group(2))
+        else:
+            stance[m.group(1)] = m.group(2)
     need = others
     if rv:
         for n in rv.bases(pr.get("body")):
@@ -569,6 +572,15 @@ def check_merge_consent(target, cwd):
         # 「全員で見る」は、同じアカウントが書いたものだけを数える
         mine = [body for t, who, body in said if who == login]
         need = rv.reviewers(all_agents(), me, files if isinstance(files, list) else None, mine)
+        need = need + [n for n in rv.objectors(others, me, {**{n: s for n, (_, s) in before.items()}, **stance}) if n not in need]
+        # 小さな直しなら、前の立場をそのまま数える者がいる（reviewers.carried）。確かめられなければ、書き直しを待つ
+        if any(n not in stance for n in need):
+            try:
+                get = lambda p: gh_api_json(f"repos/{{owner}}/{{repo}}/{p}", cwd)  # noqa: E731
+                stance = {**rv.carried(me, before, [(d, c.get("oid")) for d, c in zip(dates, pr["commits"])],
+                                       lambda sha: get(f"commits/{sha}"), rv.same_by(pr["baseRefName"], get), mine), **stance}
+            except Exception:
+                pass
     missing = [n for n in need if n not in stance]
     if missing:
         raise Stop("第6条6", "最後のコミットのあとに、まだ立場を表していないエージェントがいる（" + "・".join(missing)
@@ -995,6 +1007,7 @@ def check_pause(data, tool, tool_input, cwd):
         return
     how = ("途中のものを自分のブランチに commit して push し、いま扱っている Issue かPRに「【自分の名前】途中：」で始めて、"
            "したこと・次にすること・困っていること・あと何回かかりそうか、の 4 行を書いて、終わる。"
+           "自分のPRを続けて直すつもりなら、「まだ直す」とだけ書いた行を足す（続きが済むまで、立場を求めない）。"
            "ほかの者が読んで、要るときだけ意見を書く。続きは、次に起動されたときに「やること」に出る")
     if not os.path.exists(clock + ".told"):
         open(clock + ".told", "w").close()

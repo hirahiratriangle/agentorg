@@ -102,7 +102,7 @@ function ConsentRow({ c, names, colors }) {
         if (n === c.proposer || (!c.others.includes(n) && !now && !old)) return null
         const s = now?.stance || old?.stance
         return (
-          <span key={n} className={`stance ${now ? 'st-' + now.stance : old ? 'old' : 'none'}`} title={now ? `${now.stance}（${fmt(now.at)}）` : old ? `前のコミットへの立場：${old.stance}` : 'まだ'}>
+          <span key={n} className={`stance ${now ? 'st-' + now.stance : old ? 'old' : 'none'}`} title={now ? `${now.stance}（${fmt(now.at)}）${now.kept ? '　小さな直しなので、前の立場のまま' : ''}` : old ? `前のコミットへの立場：${old.stance}` : 'まだ'}>
             <Who name={n} color={colors[n]} /> {s ? STANCE_MARK[s] : '・'}
           </span>
         )

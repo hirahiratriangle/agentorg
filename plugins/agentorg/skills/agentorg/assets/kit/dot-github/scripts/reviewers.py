@@ -12,6 +12,8 @@ LLM は使わない。変わったファイルと行だけを見る。迷うも�
 - 見る3体：test・hantai・youken。出した者がこの中にいれば、seika、shugo の順に代わりが入る
 - ほかの者も、反対は書ける（だれの反対でも止まる）。「【名前】全員で見る」と書けば、そのPRは全員で見る
 - 先に入るべきPR：本文の「もとのPR：#番号」。それがマージされるまで、立場を求めず、マージもしない
+- 小さな直しのあと：前の立場をそのまま数えてよい者を決める（carried）。直しのたびに全員が書き直すと、使う量の多くがそこに消えるため
+  （まるばつゲームの制作：直したあとの書き直し 128 回のうち、前に反対していなかった者の新しい反対は 8 回だった）
 
 2026-12-25 依頼者：制作の質を落とさずに、使う量を減らす。前の制作では、テストの穴を見つけたのは hantai、本物の不具合が
 見つかったのは受け入れのPR（全員で見る）だった。動き・要件・設計・受け入れは、今までどおり全員で見る。
@@ -28,6 +30,7 @@ MAX_FILES = 100  # これ以上は一度に読めないので、全員で見る
 # 要件のファイルで、変わったら全員で見る行（差分の + か - の行）
 CRITERIA = re.compile(r"[+-](?:\s*[-*]\s+[ABDR]\d+(?!\d)|[ \t　]+\S|#+.*受け入れ条件)")
 ALL = re.compile(r"\s*【([a-z]+)】\s*全員で見る")
+SMALL = 30  # 直しの行数（足した行と消した行の合計）が、これ以下なら小さな直し
 BASE = re.compile(r"もとのPR[：:]\s*((?:#\d+[、,\s]*)+)")
 
 
@@ -125,6 +128,59 @@ def same_by(base, get):
         (a, fa), (b, fb) = read(old), read(head)
         return bool(a and b) and all(a.get(f) == b.get(f) for f in fa | fb)
     return same
+
+
+def always(proposer):
+    """直しがどんなに小さくても、必ず見直す 3 体"""
+    return [n for n in LIGHT if n != proposer][:COUNT]
+
+
+def objectors(names, proposer, latest):
+    """いちばん新しい立場が反対の者。3 体で見るPRでも、直したあとに必ず見直す。latest：{名前: 立場}"""
+    return [n for n in names if n != proposer and latest.get(n) == "反対"]
+
+
+def lines_of(commit, same):
+    """1 つのコミット（GitHub の commits/番号）が変えた行数。小さいと言い切れないものは None。
+    取り込んだだけのコミット（親が 2 つ以上）は、PRのファイルの中身が前と同じときだけ 0 とする"""
+    parents = commit.get("parents") or []
+    if len(parents) > 1:
+        return 0 if same(parents[0]["sha"], commit["sha"]) else None
+    files = commit.get("files")
+    if not files or len(files) >= MAX_FILES:
+        return None
+    total = 0
+    for f in files:
+        patch = f.get("patch")
+        if not patch:  # 中身の見えない変更（画像・名前の変更・大きすぎる差分）
+            return None
+        if f["filename"].startswith("docs/requirements/") and any(CRITERIA.match(x) for x in patch.splitlines()):
+            return None
+        total += f.get("changes") or 0
+    return total
+
+
+def carried(proposer, before, commits, detail, same, said=()):
+    """小さな直しのあとも、前の立場をそのまま数える者 {名前: 立場}（第6条6）。
+    before：{名前: (時刻, 立場)}（いちばん新しい立場。直しより前のもの）、commits：[(時刻, sha)]、detail(sha)：コミットの中身。
+    そのまま数えるのは、立場が反対でなく、必ず見直す 3 体でもなく、その者が立場を書いたあとの直しが、合わせて SMALL 行以下で、
+    受け入れ条件・要件・ルールの行を変えないとき。「全員で見る」と書かれたPRでは数えない。確かめられないものは数えない"""
+    if any(ALL.match(s or "") for s in said):
+        return {}
+    seen = {}
+
+    def size(sha):
+        if sha not in seen:
+            seen[sha] = lines_of(detail(sha) or {}, same)
+        return seen[sha]
+    out = {}
+    for n, (t, stance) in before.items():
+        if stance == "反対" or n in always(proposer) or n == proposer:
+            continue
+        later = [size(sha) for d, sha in commits if d >= t]
+        if None not in later and sum(later) <= SMALL:
+            out[n] = stance
+    return out
 
 
 def main():

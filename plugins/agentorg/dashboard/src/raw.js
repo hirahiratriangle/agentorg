@@ -1,6 +1,9 @@
 // 画面を組み立てる元（raw）を GitHub から読む。画面（github.js）と録画（record.js）で同じものを使う。
 // 読み方（get）だけを差し替える。ここではブラウザにも Node にもよらないものだけを使う。
 import { RAW_VERSION } from './build.js'
+import { carryOf } from './carry.js'
+import { ESTIMATE, ITERATION } from './stages.js'
+import { usageRows } from './usage.js'
 
 /** 一覧を何ページか続けて読む（多すぎるときは pages で打ち切る）。 */
 async function list(get, path, pages = 5) {
@@ -65,12 +68,32 @@ export async function fetchRaw(get, days, now = new Date()) {
         // だれが見るか（3体か全員か）に使う
         list(get, `/pulls/${pr.number}/files`, 1),
       ])
-      prs[pr.number] = { comments: cs, reviews: rs, commits, files }
+      const said = [
+        ...cs.map((c) => ({ at: c.created_at, login: c.user?.login, body: c.body })),
+        ...rs.map((r) => ({ at: r.submitted_at, login: r.user?.login, body: r.body })),
+      ]
+      const carry = await carryOf(get, pr, said, commits, agentFiles.map((a) => a.name))
+      prs[pr.number] = { comments: cs, reviews: rs, commits, files, carry }
     }),
+  )
+  // 反復ごとの表に使う：反復の Issue と、作りたいものの Issue に書かれた見立て。使った量と同じく、期間によらずに読む
+  const goals = [...new Set(usageRows(usage, Infinity).map((r) => r.goal))].filter(Boolean).sort((a, b) => b - a).slice(0, 10)
+  const iterations = goals.length
+    ? (await list(get, '/issues?state=all&sort=created&direction=asc', 10))
+        .filter((i) => !i.pull_request && ITERATION.test(i.title))
+        .map(({ number, title, body, created_at, closed_at }) => ({ number, title, body, created_at, closed_at }))
+    : []
+  const estimates = Object.fromEntries(
+    await Promise.all(
+      goals.map(async (n) => {
+        const cs = (await get(`/issues/${n}/comments?per_page=100`, { optional: true })) || []
+        return [n, cs.filter((c) => ESTIMATE.test(c.body || '')).map((c) => ({ at: c.created_at, body: c.body }))]
+      }),
+    ),
   )
   return {
     version: RAW_VERSION, fetchedAt, since, constitution, kit, agentFiles, enabled, runs, wakes, guard, usage,
-    issues, comments, reviewComments, developPRs, prs,
+    issues, comments, reviewComments, developPRs, prs, iterations, estimates,
   }
 }
 
