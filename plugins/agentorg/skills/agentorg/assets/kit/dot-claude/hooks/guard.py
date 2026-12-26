@@ -6,6 +6,7 @@
 止めた記録は docs/records/guard-log.jsonl に残す（運用記録の材料）。
 入力が読めないときや、このフック自身が失敗したときも止める（通してしまわない）。
 """
+import fnmatch
 import json
 import os
 import re
@@ -58,6 +59,13 @@ WRITE_VERBS = re.compile(
     r"\b(sed\s+(-\w+\s+)*-\w*i|perl\s+(-\w+\s+)*-\w*i|mv|rm|cp|tee|truncate|dd|ln|chmod|install)\b"
     r"|\bgit\s+(checkout|restore|rm|mv|apply|stash)\b"
     r"|\b(python3?|node|ruby|perl|php)\b")
+
+
+# 書き換えるコマンドと、そのうち「書き込む先」だけを見るもの（写す元に仕組みのフォルダがあるのはかまわない）
+WRITERS = {"rm", "rmdir", "unlink", "shred", "mv", "cp", "tee", "truncate", "dd", "ln", "chmod", "install", "rsync", "patch", "touch"}
+TO_LAST = {"cp", "ln", "install", "rsync"}
+RUNNERS = {"python", "python3", "node", "ruby", "perl", "php", "bash", "sh", "zsh", "dash"}
+GIT_WRITES = {"checkout", "restore", "rm", "mv", "apply", "stash", "clean"}
 
 
 class Stop(Exception):
@@ -775,6 +783,124 @@ def reads_protected_only(cmd):
     return True
 
 
+def hits_protected(r):
+    """r（リポジトリのルートからの相対パス。* などを含んでよい）が、保護されたファイル・その中・それを含むフォルダ（.claude・.github）を指しうるか"""
+    got = [x for x in r.split("/") if x not in ("", ".")]
+    if not got:  # ルートそのもの（git checkout . など）は、ここでは止めない
+        return False
+    for name in PROTECTED_FILES | set(PROTECTED_DIRS) | {"CONSTITUTION.md", ".claude/settings.json"}:
+        want = name.strip("/").split("/")
+        # * は . で始まる名前に当たらない（シェルと同じ）
+        if len(got) > len(want) and not name.endswith("/") or len(got) < len(want) and not want[0].startswith("."):
+            continue
+        if all(fnmatch.fnmatchcase(w, g) and not (w.startswith(".") and g[0] in "*?[") for g, w in zip(got, want)):
+            return True
+    return False
+
+
+def check_places(cmd, cwd, depth=0):
+    """第4条6：コマンドが指す場所で見る。cd で移ったあとの短い書き方（cd .claude && rm hooks/guard.py）、
+    フォルダごとの操作（rm -rf .claude）、* を使う書き方、その場で入れた変数（D=.claude; rm $D/…）は、
+    ファイルの名前（PROTECTED_NAMES）だけでは見つからないため。分からない変数を含む場所は、ここでは見ない"""
+    text = HEREDOC.sub("<<E", cmd)
+    # シェルに渡す文（bash <<E …）は、動くコマンドなので中も見る。ほかの文（cat > x.md <<E など）は見ない
+    for m in HEREDOC.finditer(cmd):
+        line = cmd[:m.start()].rsplit("\n", 1)[-1]
+        if depth < 5 and re.search(r"(?:^|[\s;|&(/])(?:" + "|".join(sorted(SHELLS)) + r")(?:\s+-\w+)*\s*$", line):
+            check_places(line + "\n" + m.group(0).split("\n", 1)[1].rsplit("\n", 1)[0], cwd, depth + 1)
+    try:
+        toks = tokens(text)
+    except ValueError:  # 引用符が閉じていない。粗く分ける
+        toks = [t for t in re.split(r"(&&|\|\||[;|()\n]|>>?|\s)", text) if t.strip() or t == "\n"]
+        toks = [";" if t == "\n" else t.strip("'\"") for t in toks]
+    here, values, words, targets, i = cwd, {}, [], [], 0
+
+    def fill(w):
+        return re.sub(r"\$(?:\{(\w+)\}|(\w+))", lambda m: here if (m.group(1) or m.group(2)) == "PWD" and here
+                      else values.get(m.group(1) or m.group(2), m.group(0)), w)
+
+    def place(w):
+        """リポジトリのルートからの相対パス。分からなければ空"""
+        w = fill(w)
+        if "$" in w or "`" in w or (here is None and not os.path.isabs(w)):
+            return ""
+        r = WORKTREES.sub("", rel(os.path.join(here or "", w)) + "/").rstrip("/")
+        return "" if r.startswith("..") else r
+
+    def stop(what):
+        raise Stop("第4条6", f"{what} は、保護されたファイルの場所を書き換えうるので止めた。人間だけが変更できる")
+
+    while i <= len(toks):
+        t = toks[i] if i < len(toks) else ";"
+        i += 1
+        if REDIRECT_OP.fullmatch(t):
+            if i < len(toks) and toks[i] not in SEPARATORS:
+                if ">" in t:
+                    targets.append(toks[i])
+                i += 1
+            continue
+        if t not in SEPARATORS:
+            words.append(t)
+            continue
+        now, words, to, targets = words, [], targets, []
+        while now and now[0] in ("if", "then", "do", "else", "elif", "while", "until", "!", "{", "time"):
+            now = now[1:]
+        for w in (now[1:] if now[:1] == ["export"] else now):
+            if not ASSIGN.fullmatch(w):
+                break
+            k, v = w.split("=", 1)
+            values[k] = fill(v)
+        for w in to:
+            if hits_protected(place(w)):
+                stop(f"{w} への書き込み")
+        now = unwrap(now)
+        if not now:
+            continue
+        head, rest = now[0], now[1:]
+        if head in ("cd", "pushd"):
+            w = fill(next((x for x in rest if not x.startswith("-")), "$HOME"))
+            here = None if "$" in w or "`" in w or w.startswith("~") else os.path.normpath(os.path.join(here or "", w)) \
+                if here is not None or os.path.isabs(w) else None
+            continue
+        if head == "eval" and depth < 5:
+            check_places(" ".join(rest), here or "/", depth + 1)
+            continue
+        if head in SHELLS and "-c" in rest and depth < 5:
+            check_places(" ".join(rest[rest.index("-c") + 1:][:1]), here or "/", depth + 1)
+            continue
+        where = here
+        if head == "git":
+            where, g = git_words(now, here or "/")
+            if g[1:2] and g[1] in GIT_WRITES:
+                head, rest = "git", g[2:]
+            else:
+                continue
+        elif head == "find" and any(w in ("-delete", "-exec", "-execdir", "-ok", "-okdir") for w in rest):
+            pass
+        elif head in ("sed", "perl") and any(re.match(r"-\w*i|--in-place", w) for w in rest):
+            pass
+        elif head not in WRITERS and head not in RUNNERS:
+            continue
+        shown = " ".join([head] + rest)
+        # いまいる場所が仕組みのフォルダの中か。エージェントの作業場所（.claude/worktrees/名前）の根元は、ふつうの場所
+        inside = where is not None and re.match(r"\.(claude(?!/worktrees)|github)/", WORKTREES.sub("", rel(where) + "/"))
+        if head in RUNNERS:
+            # 動かすもの（最初の引数）だけを見る。読むだけ・テストの道具は動かしてよい
+            w = next((x for x in rest if not x.startswith("-")), "")
+            p = place(w)
+            if inside and not w or p and hits_protected(p) and not RUNNABLE_TOOLS.match(" ".join(["python3", p] + rest[rest.index(w) + 1:])):
+                stop(shown[:80])
+            continue
+        if inside:  # 仕組みのフォルダの中での書き換え（xargs などで名前が見えないものも含む）
+            stop(shown[:80])
+        keep, here = here, where
+        args = [w for w in rest if not w.startswith("-")]
+        for w in args[-1:] if head in TO_LAST else args:
+            if hits_protected(place(w.split("=", 1)[1] if head == "dd" and "=" in w else w)):
+                stop(shown[:80])
+        here = keep
+
+
 def check_bash(cmd, cwd, depth=0):
     if depth > 5:
         raise Stop("第4条4", "入れ子の深いコマンドは確かめきれないため止めた")
@@ -787,6 +913,8 @@ def check_bash(cmd, cwd, depth=0):
     if any(n in shown for n in PROTECTED_NAMES) and WRITE_VERBS.search(shown) and not reads_protected_only(shown):
         raise Stop("第4条6", "保護されたファイルを書き換えうるコマンドなので止めた（読むだけなら、Read か、"
                              "変数・繰り返し・ファイルへの書き出しを使わない cat・grep・git show に分ける）")
+    if depth == 1:
+        check_places(cmd, cwd)
     # GH_REPO=… で、ほかのリポジトリを指していないか
     for m in re.finditer(r"\bGH_REPO=(['\"]?)([^\s'\";|&]+)\1", cmd):
         check_repo(m.group(2), cwd)
