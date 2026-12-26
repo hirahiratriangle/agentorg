@@ -34,7 +34,7 @@ hirahiraroom「実践：エージェント組織でアプリケーションを�
 | `CONSTITUTION.md` | 憲法 v1.0（全8章17条）。価値の優先順位・覆せない条項・組織・場・人間の役割・記録・改正 |
 | `CLAUDE.md`・`AGENTS.md` | 憲法を読み込ませ、アプリの文脈と、親セッション（場）の決まりを書く |
 | `.claude/agents/*.md` | 10体：chousei（調整・9）・kaizen（改善・7）・youken（要件・2）・jissou（実装・5）・test（テスト・6）・shugo（守護・1）・kiroku（記録・4）・seika（成果確認・3）・hantai（反対役・8）・riyousha（ユーザー・9タイプすべて） |
-| `.claude/settings.json`・`.claude/hooks/guard.py`・`test_guard.py` | 違憲審査フックと、その確認（159件） |
+| `.claude/settings.json`・`.claude/hooks/guard.py`・`test_guard.py` | 違憲審査フックと、その確認（194件） |
 | `.github/workflows/agents.yml`・`.github/scripts/moved.py`・`records.py`・`test_records.py` | 全員を起こす仕組み（往復つき）と、記録を `records` ブランチに残す仕組み |
 | `.github/workflows/resume.yml`・`.github/scripts/resume.py`・`test_resume.py` | 起動が利用上限（5 時間・週）で終わったら、上限の戻る時刻まで Actions の中で待って、全員を起こし直す。定時の起動はない |
 | `.github/scripts/todo.py`・`test_todo.py`・`test_flow.py` | 全員を起こす前に、LLM を使わずに「いまの状態とやること」を計算して渡す。憲法で決まった役目がすべて出るので、欄が「なし」の者はすぐ終わる |
@@ -97,7 +97,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/agentorg/scripts/install.py" --check <リ�
 
 ### 3. 確かめて、main に入れる
 
-- `python3 .claude/hooks/test_guard.py` → 「159件中 159件が想定どおり」、`python3 .github/scripts/test_records.py` も通る
+- `python3 .claude/hooks/test_guard.py` → 「194件中 194件が想定どおり」、`python3 .github/scripts/test_records.py` も通る
   （**ターミナルで人間か、リポジトリの外のセッションが流す**）
 - コミットは中身ごとに分け、日本語で書く。PR を出し、test チェックを通して、人間が受け入れてマージする
   （憲法を含むので、マージは人間の役目）
